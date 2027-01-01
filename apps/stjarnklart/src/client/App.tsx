@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { altAz } from "@/shared/ephemeris";
-import { type Item, itemOf, way, where } from "@/shared/items";
+import { type Item, ITEMS, itemOf, way, where } from "@/shared/items";
 import { faintest } from "@/shared/light";
 import { bestTonight, createNight, local, type Night, nightOf } from "@/shared/night";
 import { opens } from "@/shared/spots";
@@ -11,11 +11,11 @@ import { clamp, dot, norm, sum, turnTo, type Vec } from "@/shared/vec";
 import { loginHref } from "./api";
 import { AimView } from "./components/AimView";
 import { type Goal, SkyPane } from "./components/SkyPane";
-import { Picture } from "./components/Picture";
+import { SkyCard } from "./components/SkyCard";
+import type { Star } from "./sky/stars";
 import { RedChip } from "./components/RedChip";
 import { TabBar } from "./components/TabBar";
 import { wakeSound } from "./chime";
-import { text } from "./format";
 import { t } from "./i18n";
 import { go, type Tab, useWhere } from "./nav";
 import { Collection } from "./pages/Collection";
@@ -85,9 +85,19 @@ function Inside() {
     return [...(sun ? [sun] : []), ...rareTonight(night, place, kp).filter((r) => r.to > Date.now())];
   }, [night, place, kp]);
   const [step, setStep] = useState(() => stepNow(night));
-  const [only, setOnly] = useState(false), [aiming, setAiming] = useState(false), [goal, setGoal] = useState<Goal | null>(null);
+  const stepRef = useRef(step), /** What was pressed on the sky itself. */ pressed = useRef<string | null>(null);
+  useEffect(() => { stepRef.current = step; }, [step]);
+  const [only, setOnly] = useState(false), [aiming, setAiming] = useState(false), [goal, setGoal] = useState<Goal | null>(() => {
+    // It begins where something is lit, and as near the south as can be.
+    const s = night.steps[stepNow(night)]!, up = ITEMS.filter((y) => found.has(y.id) && y.kind === "constellation").map((y) => altAz(where(y, s.bodies)!, s.ground)).filter(([alt]) => alt > 18).sort((a, b) => Math.abs(turnTo(180, a[1])) - Math.abs(turnTo(180, b[1])))[0];
+    return up ? { az: up[1], alt: clamp(up[0] - 4, 16, 60) } : null;
+  });
   const [hints, setHints] = useState<Record<string, number>>({}), [lit, setLit] = useState<{ id: string; at: number } | null>(null);
   const x = itemOf(item) ?? null, hint = x ? (hints[x.id] ?? 0) : 0, shown = hint > 2;
+  const [star, setStar] = useState<Star | null>(null);
+  const wide = () => matchMedia("(min-width: 768px)").matches;
+  useEffect(() => { setStar(null); }, [tab]);
+  useEffect(() => { if (item) setStar(null); }, [item]);
   const panel = useRef<HTMLDivElement>(null);
 
   // Something chosen: the sky goes to the hour when it is best. It only turns towards it if that gives nothing away.
@@ -95,6 +105,7 @@ function Inside() {
   const open = !!x && (found.has(x.id) || shown);
   useEffect(() => {
     panel.current?.scrollTo(0, 0);
+    if (!item) pressed.current = null;
     const y = itemOf(item), b = y && bestTonight(y, night);
     if (y?.id === "ISS" && passAt !== null) {
       const p = tonight.find((q) => q.from.t === passAt)!;
@@ -102,8 +113,11 @@ function Inside() {
       return;
     }
     if (!y || !b) return;
-    setStep(b.step);
-    if (open) setGoal(goalFor(y, night, b.step));
+    // Pressed on the sky itself: it stands still, and only turns so that the words do not cover it.
+    const now = night.steps[stepRef.current]!, v = where(y, now.bodies), stay = pressed.current === item && v && now.sun < -8 && altAz(v, now.ground)[0] > 10;
+    const at = stay ? stepRef.current : b.step;
+    setStep(at);
+    if (open) { const to = goalFor(y, night, at); setGoal(to && stay ? { ...to, alt: clamp(to.alt - 4, 12, 66) } : to); }
   }, [item, open, night, passAt, tonight]);
   useEffect(() => { if (!x) setLit(null); }, [x]);
 
@@ -120,13 +134,16 @@ function Inside() {
   return (
     <div className="grid h-full grid-rows-[minmax(0,1fr)_auto]">
       <div className={`grid min-h-0 ${only ? "" : "md:grid-cols-[minmax(0,1fr)_430px]"}`}>
-        <SkyPane night={night} step={step} onStep={setStep} found={found} chosen={x} shown={shown} lit={lit} goal={goal} pass={x?.id === "ISS" ? pass : null} onPick={(y) => go({ tab: matchMedia("(min-width: 768px)").matches ? tab : "sky", item: y.id })} only={only} onOnly={setOnly} hidden={!onSky}>
-          {onSky && x && (
-            <div className="grid grid-cols-[3.5rem_minmax(0,1fr)_auto] items-center gap-3 rounded-card bg-background p-3 md:hidden">
-              <Picture x={x} lit={found.has(x.id)} className="size-14" />
-              <b className="font-display text-xl leading-tight font-normal">{lit?.id === x.id ? t("item.lit", { name: text(x).name }) : text(x).name}</b>
-              <button type="button" onClick={() => go({ tab: "all", item: x.id })} className="min-h-11 rounded-full bg-card px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-ring">{t("item.read")}</button>
-            </div>
+        <SkyPane night={night} step={step} onStep={setStep} found={found} chosen={x} shown={shown} lit={lit} goal={goal} pass={x?.id === "ISS" ? pass : null} star={star} onPick={(y) => {
+          if (!y) { setStar(null); if (x && !wide()) go({ item: null }); return; }
+          if ("tint" in y) { const [alt, az] = altAz(y.v, night.steps[step]!.ground); if (x) go({ item: null }); setStar(y); setGoal({ az, alt: clamp(alt - 9, 8, 74) }); return; }
+          pressed.current = y.id;
+          go({ tab: wide() ? tab : "sky", item: y.id });
+        }} only={only} onOnly={setOnly} hidden={!onSky}>
+          {star || (onSky && x) ? (
+            <div className={star ? "" : "md:hidden"}><SkyCard x={star ? null : x} star={star} find={x && !star ? finds[x.id] : undefined} fresh={!!x && lit?.id === x.id} onRead={() => go({ tab: "all", item: x!.id })} onClose={() => { setStar(null); go({ item: null }); }} onGuess={() => go({ tab: "all", item: null })} /></div>
+          ) : found.size === 0 && (
+            <div className="mb-[28vh] text-center"><h2 className="text-3xl">{t("sky.empty")}</h2><p className="mt-2 text-muted-foreground">{t("sky.emptyText")}</p></div>
           )}
         </SkyPane>
         <main ref={panel} hidden={only} className={`page overflow-y-auto px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-18 md:px-6.5 md:pt-5 ${onSky ? "max-md:hidden" : ""}`}>

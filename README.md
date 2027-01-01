@@ -20,7 +20,7 @@ Every app is a PWA in Swedish and English and stores its data in a single SQLite
 | [Klapp](apps/klapp) | Secret Santa by link: one draws, everyone opens a slip of their own; pairs that don't give to each other, wishes, and people who leave or join; no account | |
 | [Hundöra](apps/hundora) | A book club for friends: join by link, slips chapter by chapter that wait until you have read that far, a book of the month and a ritual for closing a book; passkeys instead of accounts | |
 | [Spel](apps/spel) | Party games on everybody's own phone. First one out is Premiär: hear film music and place the film on your timeline by year; together by QR code, on the TV, or alone; no account | |
-| [Stjärnklart](apps/stjarnklart) | Learn the night sky with the bare eye: a drawn sky that starts dark and lights up with what you find by pointing the phone at it, a red mode for the dark, and one notification when it is clear enough to go out | |
+| [Stjärnklart](apps/stjarnklart) | Learn the night sky with the bare eye: a black sky of your own that fills with the real stars as you find them by pointing the phone at it, a red mode for the dark, and one notification when it is clear enough to go out | |
 | [Portfolio](apps/portfolio) | Static showcase of the apps above | |
 
 The demos give each visitor a throwaway account, so no sign-up is needed.
