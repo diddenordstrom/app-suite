@@ -1,9 +1,13 @@
+import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { Hono } from "hono";
 import { setSignedCookie } from "hono/cookie";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { authTables, createAuth, groupsFromClaim, loadAuthConfig, safeReturnTo, type AuthConfig, type AuthEnv } from "./auth";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { authTables, createAuth, groupsFromClaim, loadAuthConfig, SECRET_FILE, safeReturnTo, type AuthConfig, type AuthEnv } from "./auth";
 
 const DEFAULTS = { databasePath: "/data/app.db", publicUrl: "http://localhost:5173" };
 const OIDC = { AUTH_MODE: "oidc", OIDC_ISSUER: "https://i", OIDC_CLIENT_ID: "c" };
@@ -43,6 +47,36 @@ describe("loadAuthConfig", () => {
   });
   it("strips a trailing slash from the public URL", () => {
     expect(loadAuthConfig({ PUBLIC_URL: "https://x.dev/" }, DEFAULTS).publicUrl).toBe("https://x.dev");
+  });
+});
+
+describe("the session secret an app makes itself", () => {
+  const PROD = { NODE_ENV: "production", ...OIDC };
+  let dir: string;
+  beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), "secret-")); vi.spyOn(console, "log").mockImplementation(() => {}); });
+  afterEach(() => { vi.restoreAllMocks(); fs.rmSync(dir, { recursive: true, force: true }); });
+  const load = (env: Record<string, string> = {}, sub = "") => loadAuthConfig({ ...PROD, DATABASE_PATH: path.join(dir, sub, "app.db"), ...env }, DEFAULTS).sessionSecret;
+
+  it("is made once, next to the database, and kept over restarts", () => {
+    const secret = load({}, "new");
+    expect(secret).toMatch(/^[0-9a-f]{64}$/);
+    expect(load({}, "new")).toBe(secret);
+    expect(fs.readdirSync(path.join(dir, "new"))).toEqual([SECRET_FILE]);
+    expect(fs.statSync(path.join(dir, "new", SECRET_FILE)).mode & 0o777).toBe(0o600);
+  });
+  it("is another one for another app, and never in what is logged", () => {
+    const [a, b] = [load({}, "a"), load({}, "b")];
+    expect(a).not.toBe(b);
+    expect(JSON.stringify(vi.mocked(console.log).mock.calls)).not.toContain(a);
+  });
+  it("is not made when one is set, also when its value got lost on the way", () => {
+    expect(load({ SESSION_SECRET: "x".repeat(32) })).toBe("x".repeat(32));
+    expect(() => load({ SESSION_SECRET: "" })).toThrow(/SESSION_SECRET/);
+    expect(fs.readdirSync(dir)).toEqual([]);
+  });
+  it("stops the app when the file is damaged, instead of signing with it", () => {
+    fs.writeFileSync(path.join(dir, SECRET_FILE), "");
+    expect(() => load()).toThrow(/too short/);
   });
 });
 
@@ -147,6 +181,26 @@ describe("a new sign-in", () => {
     expect(await signIn("&fresh=1", (s) => s)).toEqual({ prompt: "login", location: "/lapp/1?olast=x" });
     expect(await signIn("&fresh=1", (s) => s - 3600)).toEqual({ prompt: "login", location: "/?inte-ny" });
     expect(await signIn("&fresh=1", () => undefined)).toEqual({ prompt: "login", location: "/?inte-ny" });
+  });
+  it("proves itself with PKCE alone when the client is public, and with its secret too when it has one", async () => {
+    const asked = async (env: Record<string, string>) => {
+      let body = new URLSearchParams(), headers = new Headers();
+      vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
+        if (String(input).includes(".well-known")) return Response.json({ issuer: "https://i", authorization_endpoint: "https://i/authorize", token_endpoint: "https://i/token" });
+        body = new URLSearchParams(String(init?.body)); headers = new Headers(init?.headers);
+        return Response.json({ error: "invalid_grant" }, { status: 400 });
+      });
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      const { app } = setup(loadAuthConfig({ ...OIDC, ...env }, DEFAULTS));
+      const out = await app.request("/api/auth/login"), to = new URL(out.headers.get("location")!);
+      await app.request(`/api/auth/callback?code=1&state=${to.searchParams.get("state")}`, { headers: { cookie: out.headers.get("set-cookie")!.split(";")[0] } });
+      vi.restoreAllMocks();
+      const verifier = body.get("code_verifier") ?? "";
+      expect(to.searchParams.get("code_challenge")).toBe(crypto.createHash("sha256").update(verifier).digest("base64url"));
+      return { client: body.get("client_id"), secret: body.get("client_secret") ?? headers.get("authorization") };
+    };
+    expect(await asked({})).toEqual({ client: "c", secret: null });
+    expect((await asked({ OIDC_CLIENT_SECRET: "hush" })).secret).toBeTruthy();
   });
   it("is not needed otherwise", async () => expect(await signIn("", (s) => s - 3600)).toEqual({ prompt: null, location: "/lapp/1?olast=x" }));
 });

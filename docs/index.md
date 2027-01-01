@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2027-01-01 · decision · A new app needs no secrets of its own ([log/2027-01.md](log/2027-01.md))
 - 2027-01-01 · decision · Each app's server is one bundled file ([log/2027-01.md](log/2027-01.md))
 - 2027-01-02 · decision · Stjärnklart: a calendar of what is coming up ([log/2027-01.md](log/2027-01.md))
 - 2027-01-01 · decision · Stjärnklart: a black sky that fills with the real stars ([log/2027-01.md](log/2027-01.md))
@@ -11,13 +12,13 @@
 - 2027-01-01 · decision · Stjärnklart: places to go to, and which way it gets darker ([log/2027-01.md](log/2027-01.md))
 - 2027-01-01 · decision · Stjärnklart: a screen each, in the suite's Skymning, and eclipses of the sun ([log/2027-01.md](log/2027-01.md))
 - 2027-01-01 · decision · Stjärnklart: how hard things are depends on the lamps, one's own position, and the space station ([log/2027-01.md](log/2027-01.md))
-- 2027-01-01 · decision · Stjärnklart: learning the sky by finding it ([log/2027-01.md](log/2027-01.md))
 
 ## Pages
 
 ### decisions
 
 - [Swedish app names: runplan became Fartlek, shopsplit became Kvitt](decisions/app-names.md): Why the two English-named apps were renamed, what changed and which old names were kept on purpose _(decision · accepted · 2026-11-10)_
+- [A new app needs no secrets of its own](decisions/app-without-secrets.md): Why a new app makes its session secret itself and signs in as a public client with PKCE, how safe that is next to secrets in Komodo, and which apps still need a key _(decision · accepted · 2027-01-01)_
 - [Porting Autarki (garden) to the suite stack](decisions/autarki-port.md): Autarki moves from Nuxt/Vue/Nitro to Hono + server-kit + React in three steps, server first, without keeping any data _(decision · accepted · 2026-11-12)_
 - [How Fartlek charts are laid out](decisions/chart-layout.md): One y-axis per chart; stacked panels for a single activity's curves; a pill switch for related trends; no dual axes; trend cards share one anatomy (today's value on top, key numbers underneath) _(decision · accepted · 2026-11-23)_
 - [CI always audits production dependencies](decisions/ci-audit-gate.md): The audit job runs on every push and PR, independent of what changed, with the same gate as the garden repo _(decision · accepted · 2026-11-09)_
@@ -25,7 +26,7 @@
 - [CI starts every app's image on pull requests](decisions/ci-image-smoke.md): A smoke job builds each image and waits for /api/health, because tests run the source and never the production bundle _(decision · accepted · 2027-01-01)_
 - [Demo mode with a throwaway database per visitor](decisions/demo-mode.md): Portfolio visitors without an account try runplan, shopsplit and Etapp through /demo, each in their own capped, short-lived SQLite file _(decision · accepted · 2026-11-10)_
 - [Dependabot auto-merge when the checks pass](decisions/dependabot-automerge.md): How non-major Dependabot PRs merge themselves, and the repo settings the workflow depends on _(decision · accepted · 2026-11-23)_
-- [Komodo deploys the stack from git; Traefik and a wildcard tunnel route the hostnames](decisions/deploy-komodo.md): Why a new app is now only a pull request (no ssh, no Cloudflare change), what replaced watchtower, and where secrets live _(decision · accepted · 2026-11-28)_
+- [Komodo deploys the stack from git; Traefik and a wildcard tunnel route the hostnames](decisions/deploy-komodo.md): Why a new app is now only a pull request (no ssh, no Cloudflare change), what replaced watchtower, and where secrets live _(decision · accepted · 2027-01-01)_
 - [The wiki lives in docs/ of the monorepo](decisions/docs-wiki-in-monorepo.md): Why notes and decisions are kept in this repo, how index and log work, and when to split them out _(decision · accepted · 2026-11-09)_
 - [Etapp day view: read first, live editing, vias, idea bank](decisions/etapp-day-view.md): Why Etapp's day became a read-mode timeline with live editing, vias, an idea bank, discover links, stop photos and a typed-in drive time _(decision · accepted · 2026-11-22)_
 - [Etapp sharing model: admins sign in, travellers join by invite link](decisions/etapp-sharing-model.md): Admins use OIDC and create trips; travel companions join with just a name via a link, no account _(decision · accepted · 2026-11-09)_

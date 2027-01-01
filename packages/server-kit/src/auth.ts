@@ -1,4 +1,6 @@
 import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
 import { Hono, type Context } from "hono";
 import { deleteCookie, getCookie, getSignedCookie, setCookie, setSignedCookie } from "hono/cookie";
 import { createMiddleware } from "hono/factory";
@@ -37,17 +39,41 @@ export interface AuthConfig {
   adminGroup: string;
 }
 
+/** Where an app keeps the session secret it made itself: next to its database. */
+export const SECRET_FILE = "session-secret";
+
+/**
+ * The secret an app makes for itself on its first start, so that nobody has to (docs/decisions/app-without-secrets.md).
+ * Only the app's own user may read the file.
+ */
+function ownSecret(databasePath: string): string {
+  const file = path.join(path.dirname(databasePath), SECRET_FILE);
+  if (!fs.existsSync(file)) {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    // Whole or not at all: a start that is cut off must not leave half a secret behind.
+    const draft = `${file}.${process.pid}.tmp`;
+    fs.writeFileSync(draft, crypto.randomBytes(32).toString("hex"), { mode: 0o600, flush: true });
+    fs.renameSync(draft, file);
+    console.log(`Made a session secret in ${file}`);
+  }
+  const secret = fs.readFileSync(file, "utf8").trim();
+  if (secret.length < 32) throw new Error(`${file} is too short to be a session secret (>= 32 chars)`);
+  return secret;
+}
+
 /** The sign-in part of an app's config, from the environment. Refuses dev mode in production and a weak session secret. */
 export function loadAuthConfig(env: NodeJS.ProcessEnv, defaults: { databasePath: string; publicUrl: string }): AuthConfig {
   const production = env.NODE_ENV === "production";
   const authMode = env.AUTH_MODE ?? (production ? "oidc" : "dev");
   if (authMode !== "dev" && authMode !== "oidc") throw new Error("AUTH_MODE must be dev or oidc");
   if (production && authMode === "dev") throw new Error("AUTH_MODE=dev is not allowed in production");
-  if (production && (!env.SESSION_SECRET || env.SESSION_SECRET.length < 32))
-    throw new Error("SESSION_SECRET (>= 32 chars) is required in production");
+  // Set but empty means that its value got lost on the way. A new secret would then sign everybody out and make what
+  // was encrypted with the old one unreadable, so only a setting that isn't there at all makes the app use its own.
+  if (production && env.SESSION_SECRET !== undefined && env.SESSION_SECRET.length < 32)
+    throw new Error("SESSION_SECRET must be at least 32 characters; leave it out to let the app make its own");
   const cfg: AuthConfig = {
     authMode,
-    sessionSecret: env.SESSION_SECRET ?? "dev-secret",
+    sessionSecret: env.SESSION_SECRET ?? (production && authMode === "oidc" ? ownSecret(env.DATABASE_PATH ?? defaults.databasePath) : "dev-secret"),
     publicUrl: (env.PUBLIC_URL ?? defaults.publicUrl).replace(/\/$/, ""),
     oidc: { issuer: env.OIDC_ISSUER ?? "", clientId: env.OIDC_CLIENT_ID ?? "", clientSecret: env.OIDC_CLIENT_SECRET ?? "" },
     production,
