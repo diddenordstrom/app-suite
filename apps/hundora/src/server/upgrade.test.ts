@@ -1,13 +1,17 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { openDb } from "@homelab/server-kit";
 import { createApp } from "./app";
 import { createDb, type Db } from "./db";
 import * as schema from "./db/schema";
 import { browser, config, type Browser } from "./testing";
 import type { BookPage, Club, Ending, GoalPage, Lists } from "../shared/api";
+
+// The month in the rows below: a club's queue moves on with the months, so its order depends on the day.
+beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-12-15T12:00:00Z")); });
+afterEach(() => { vi.useRealTimers(); });
 
 const TABLES = ["users", "readers", "clubs", "memberships", "books", "readings", "progress", "slips", "lists", "list_books", "goals", "goal_clubs", "club_goals", "series", "series_parts", "picks", "reviews"]
   .map((name) => `select * from ${name} order by 1, 2, 3`);

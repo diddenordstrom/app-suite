@@ -3,7 +3,7 @@ title: Hundöra, a book club for friends
 summary: How the book club app is built - who sees what, how text is held back until it is read, chapters or percent, whose turn it is, where book data and covers come from, and who sees a list, a goal and a place in a series, reading a book again, what comes from Goodreads and Audiobookshelf, hearts, stamps, longer texts, loan cards for paper books, whether a library has a book in, removing a person, what critics and readers elsewhere think, the diary and its numbers, the statistics and how many pages a book has, what is hot in the world, what a book is about, and what is left out
 type: decision
 status: accepted
-updated: 2026-12-29
+updated: 2026-12-31
 ---
 
 # Hundöra: a book club for friends
@@ -414,3 +414,4 @@ Notifications other than those one asks the clock for, envelopes to those who co
 - About one public library in twelve says what is in. For the others there is only the link.
 - Hot in the world has hardly any Swedish books. No open source for those was found.
 - Not listed in the portfolio.
+- **The menu hung mid-screen on an iPhone** (2026-12-31), as far up as a keyboard is tall, on the front page after a reading was saved. Scrolling didn't bring it down. The likely cause: the page number was still being typed when the corner was folded, so the field was taken away and the page changed with the keyboard up. The field is now left first, and is taken away when the keyboard has gone ([keyboard.ts](../../apps/hundora/src/client/ui/keyboard.ts)). Not confirmed on a phone. If it comes back, the next step is to let the page scroll inside a box above the menu.
