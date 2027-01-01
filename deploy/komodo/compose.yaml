@@ -113,6 +113,9 @@ services:
     restart: unless-stopped
     logging: *logging
     depends_on: [core]
+    # It reads the host's processes (/proc below). AppArmor refused that several times a minute, and each
+    # refusal was a line in the kernel log: over 2 GB. It already controls Docker, so this gives it little more.
+    security_opt: ["apparmor:unconfined"]
     env_file: ./compose.env
     volumes:
       - keys:/config/keys
@@ -123,6 +126,8 @@ services:
       # Stacks Komodo runs as "Files on Server" from a folder outside /etc/komodo. Same path inside and
       # outside too: compose resolves relative paths like ./config before the host's docker sees them.
       - ${PERIPHERY_HOST_STACKS_DIR:?set in compose.env}:${PERIPHERY_HOST_STACKS_DIR}
+      # Read-only, so that Komodo can show how full the disks under /media are.
+      - /media:/media:ro,rslave
 
 volumes:
   postgres-data:
