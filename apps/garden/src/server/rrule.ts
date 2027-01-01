@@ -1,10 +1,8 @@
-import { createRequire } from 'node:module';
+import umd from 'rrule';
 
 /**
- * rrule ships its ESM build only through the bundler-only "module" field, so Node (and tsx) load its UMD
- * build, which has no named exports. Requiring it gives the same object everywhere: Node, tsx, vitest and
- * the esbuild server bundle (where rrule stays an external dependency).
+ * rrule ships its ESM build only through the bundler-only "module" field, so Node, tsx, vitest and the
+ * esbuild server bundle all load its UMD build, where the default import is the whole library (the types
+ * describe the ESM build, where it is RRule itself).
  */
-const rrule = createRequire(import.meta.url)('rrule') as typeof import('rrule');
-
-export const { RRule } = rrule;
+export const { RRule } = umd as unknown as typeof import('rrule');

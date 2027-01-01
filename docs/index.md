@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2027-01-01 · decision · Each app's server is one bundled file ([log/2027-01.md](log/2027-01.md))
 - 2027-01-02 · decision · Stjärnklart: a calendar of what is coming up ([log/2027-01.md](log/2027-01.md))
 - 2027-01-01 · decision · Stjärnklart: a black sky that fills with the real stars ([log/2027-01.md](log/2027-01.md))
 - 2027-01-01 · decision · Stjärnklart: the places to go to live in the settings ([log/2027-01.md](log/2027-01.md))
@@ -11,7 +12,6 @@
 - 2027-01-01 · decision · Stjärnklart: a screen each, in the suite's Skymning, and eclipses of the sun ([log/2027-01.md](log/2027-01.md))
 - 2027-01-01 · decision · Stjärnklart: how hard things are depends on the lamps, one's own position, and the space station ([log/2027-01.md](log/2027-01.md))
 - 2027-01-01 · decision · Stjärnklart: learning the sky by finding it ([log/2027-01.md](log/2027-01.md))
-- 2026-12-31 · note · Hundöra: the menu hung mid-screen after a reading was saved ([log/2026-12.md](log/2026-12.md))
 
 ## Pages
 
@@ -22,7 +22,7 @@
 - [How Fartlek charts are laid out](decisions/chart-layout.md): One y-axis per chart; stacked panels for a single activity's curves; a pill switch for related trends; no dual axes; trend cards share one anatomy (today's value on top, key numbers underneath) _(decision · accepted · 2026-11-23)_
 - [CI always audits production dependencies](decisions/ci-audit-gate.md): The audit job runs on every push and PR, independent of what changed, with the same gate as the garden repo _(decision · accepted · 2026-11-09)_
 - [CI and CD share one workflow, named ci-cd](decisions/ci-cd-one-workflow.md): Why test and deploy jobs live in the same workflow file instead of separate ci and cd workflows _(decision · accepted · 2026-11-24)_
-- [CI starts every app's image on pull requests](decisions/ci-image-smoke.md): A smoke job builds each image and waits for /api/health, because tests run the source and never the production bundle _(decision · accepted · 2026-11-22)_
+- [CI starts every app's image on pull requests](decisions/ci-image-smoke.md): A smoke job builds each image and waits for /api/health, because tests run the source and never the production bundle _(decision · accepted · 2027-01-01)_
 - [Demo mode with a throwaway database per visitor](decisions/demo-mode.md): Portfolio visitors without an account try runplan, shopsplit and Etapp through /demo, each in their own capped, short-lived SQLite file _(decision · accepted · 2026-11-10)_
 - [Dependabot auto-merge when the checks pass](decisions/dependabot-automerge.md): How non-major Dependabot PRs merge themselves, and the repo settings the workflow depends on _(decision · accepted · 2026-11-23)_
 - [Komodo deploys the stack from git; Traefik and a wildcard tunnel route the hostnames](decisions/deploy-komodo.md): Why a new app is now only a pull request (no ssh, no Cloudflare change), what replaced watchtower, and where secrets live _(decision · accepted · 2026-11-28)_
@@ -150,6 +150,7 @@
 - [Test the release, not only the code, before it reaches main](decisions/release-testing.md): Proposed CI gates now that Dependabot merges weekly and the apps have real users - image smoke test on PRs, checked deploys, E2E smoke per app, migrations against old data _(decision · open · 2026-11-11)_
 - [Röse, mountains and trails as painted prints](decisions/rose.md): Decisions behind Röse: real terrain under paint that follows the heights or is splattered, one-offs that come from a number, painting in the browser with lines as vectors in the PDF, free downloads, and a newsletter with nothing but an address _(decision · accepted · 2026-12-28)_
 - [runplan plans in training blocks](decisions/runplan-training-blocks.md): Blocks replace phases; the plan is judged per block (the text editor it was written in was dropped on 2026-12-07); races are reminders with taper suggestions _(decision · accepted · 2026-12-07)_
+- [Each app's server is one bundled file, so the image carries no node_modules](decisions/server-bundle.md): Why esbuild now bundles npm packages into each app's server, how packages with compiled code are handled, what it saved in disk and memory, and why the apps still run as separate containers _(decision · accepted · 2027-01-01)_
 - [Skymning depth: soft cards and controls, big shadow only for floating things](decisions/skymning-depth.md): The suite look: soft depth, Geist + Newsreader, the dusk horizon in a few places, chart areas and paper grain _(decision · accepted · 2026-11-22)_
 - [Spel, party games by code, with Premiär as the first](decisions/spel.md): One phone runs a game and the others join by QR code, like Kahoot; Premiär plays film music and asks for the year; why Spotify is only a link, what tickets do, and how it is played alone _(decision · accepted · 2026-12-31)_
 - [Stjärnklart, learning the sky by finding it](decisions/stjarnklart.md): A black sky of one's own that fills with the real stars as one finds things by pointing the phone at it, with the bare eye only; why there are no arrows unless asked for, how the compass is set, the red mode, when the one notification comes, and what the lamps, the clouds and the rare things do to the suggestions, and what runs on the phone and on the server _(decision · accepted · 2027-01-01)_
