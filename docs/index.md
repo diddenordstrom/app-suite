@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2027-01-02 · decision · Recept: dishes are dragged between the days of a week ([log/2027-01.md](log/2027-01.md))
 - 2027-01-02 · decision · Recept: the days that get a dish are tapped ([log/2027-01.md](log/2027-01.md))
 - 2027-01-02 · decision · Recept: read a dish before it is put on a day ([log/2027-01.md](log/2027-01.md))
 - 2027-01-01 · decision · A new app needs no secrets of its own ([log/2027-01.md](log/2027-01.md))
@@ -11,7 +12,6 @@
 - 2027-01-02 · decision · Stjärnklart: a calendar of what is coming up ([log/2027-01.md](log/2027-01.md))
 - 2027-01-01 · decision · Stjärnklart: a black sky that fills with the real stars ([log/2027-01.md](log/2027-01.md))
 - 2027-01-01 · decision · Stjärnklart: the places to go to live in the settings ([log/2027-01.md](log/2027-01.md))
-- 2027-01-01 · decision · Stjärnklart: places to go to, and which way it gets darker ([log/2027-01.md](log/2027-01.md))
 
 ## Pages
 
