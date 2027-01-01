@@ -70,3 +70,27 @@
   --moon: #ff4a35; --moon-dark: #2a0500; --cloud-1: #170300; --cloud-2: #1f0400; --house: #140200; --lamp: #5a0f06;
   --venus: #ff4a35; --jupiter: #ff4a35; --mars: #ff4a35; --saturn: #ff4a35; --mercury: #ff4a35;
 }
+
+/* Later the same evening: violet over rose, and the page itself is the sky, with the forest at the thumb. */
+:root[data-dusk="late"]:not([data-look="red"]) {
+  --background: #171a36;
+  --foreground: #f7f0f4;
+  --card: #31356a;
+  --muted: #31356a;
+  --muted-foreground: #c6c1dc;
+  --border: #53568a;
+  --control: #3c4079;
+  --primary: #ffb27d;
+  --primary-foreground: #2b1220;
+  --signature: #ffb27d;
+  --signature-soft: #4b3350;
+  --signature-foreground: #ffd0b0;
+  --accent: #30345f;
+  --ring: #ffb27d;
+  --clear: #ffd9a0;
+  --sky-1: #11142e; --sky-2: #2a2c5c; --sky-3: #7a4f80; --sky-4: #f39a78;
+  --hill-far: #4a3a68; --hill-mid: #2a2448; --hill-near: #100f24;
+  --sky-star: #f4effa; --sky-line: #ffeed8; --sky-way: #ffc9a3;
+  --glow-1: #ff9d7a; --glow-2: #86c5e8; --glow-3: #ffd27f; --glow-4: #d9a0e6; --glow-5: #8fa4f5;
+  --moon: #fff4e0; --moon-dark: #57527f; --cloud-1: #4b4577; --cloud-2: #61578c; --house: #e0574a; --lamp: #ffe59a;
+}
