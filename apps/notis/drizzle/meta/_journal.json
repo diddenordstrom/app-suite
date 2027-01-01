@@ -29,6 +29,13 @@
       "when": 1798186328450,
       "tag": "0003_diary",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1798289867083,
+      "tag": "0004_happened",
+      "breakpoints": true
     }
   ]
 }

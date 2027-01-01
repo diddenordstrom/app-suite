@@ -1,3 +1,4 @@
+import { newestFirst } from "../shared/happened";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, lte, or } from "drizzle-orm";
 import { DIARY, MAX_PICTURES, MAX_RULES, type Note, type Rules, TELL, TODO, TRASH_DAYS, type Trashed } from "../shared/api";
 import { parseList } from "../shared/list";
@@ -18,7 +19,7 @@ export const MAX_ATTEMPTS = 4;
 export interface NewNote { text: string; tags: string[]; createdAt: number }
 export interface NewRecording { id: string; mime: string; data: Buffer; tags: string[]; createdAt: number }
 export interface NewPicture { id: string; width: number; height: number; data: Buffer; small: Buffer; tags: string[]; createdAt: number }
-export interface NotePatch { text?: string; /** The text the edit was made on (rules.ts, mergeText). */ base?: string; tags?: string[]; links?: string[]; remindAt?: number | null }
+export interface NotePatch { text?: string; /** The text the edit was made on (rules.ts, mergeText). */ base?: string; tags?: string[]; links?: string[]; remindAt?: number | null; happenedOn?: string | null }
 
 /** Every read and write of notes. All of it takes the user's id, so no route can reach another user's heap. */
 export function createNotes(db: Db) {
@@ -66,8 +67,8 @@ export function createNotes(db: Db) {
 
   /** The heap, or what is in the bin. */
   function list(userId: number, bin = false): Note[] {
-    const rows = db.select().from(notes).where(and(eq(notes.userId, userId), bin ? isNotNull(notes.deletedAt) : isNull(notes.deletedAt))).orderBy(desc(notes.createdAt), desc(notes.id)).all();
-    const out = new Map(rows.map((r) => [r.id, { id: r.id, text: r.text, tags: [], links: [], recordings: [], pictures: [], remindAt: r.remindAt, createdAt: r.createdAt, updatedAt: r.updatedAt } as Note]));
+    const rows = db.select().from(notes).where(and(eq(notes.userId, userId), bin ? isNotNull(notes.deletedAt) : isNull(notes.deletedAt))).all();
+    const out = new Map(rows.map((r) => [r.id, { id: r.id, text: r.text, tags: [], links: [], recordings: [], pictures: [], remindAt: r.remindAt, happenedOn: r.happenedOn, createdAt: r.createdAt, updatedAt: r.updatedAt } as Note]));
     const mine = eq(notes.userId, userId);
     for (const t of db.select({ id: noteTags.noteId, label: noteTags.label }).from(noteTags).innerJoin(notes, eq(notes.id, noteTags.noteId)).where(mine).orderBy(asc(noteTags.position)).all()) out.get(t.id)?.tags.push(t.label);
     for (const r of db.select({ note: recordings.noteId, id: recordings.id, status: recordings.status }).from(recordings).innerJoin(notes, eq(notes.id, recordings.noteId)).where(mine).orderBy(asc(recordings.createdAt)).all())
@@ -79,7 +80,7 @@ export function createNotes(db: Db) {
       // Not to a note in the bin; the link is there again if the note comes back.
       if (x && y) { x.links.push(b); y.links.push(a); }
     }
-    return [...out.values()];
+    return [...out.values()].sort(newestFirst);
   }
 
   /** False when the note is already there (sent twice); a note id that belongs to someone else is refused. */
@@ -185,7 +186,7 @@ export function createNotes(db: Db) {
       const row = rowOf(userId, id);
       const text = patch.text === undefined ? row.text : mergeText(patch.base ?? row.text, patch.text, row.text);
       const tags = patch.tags ?? (text === row.text ? null : retag(tagsOf(id), row.text, text, taggerFor(knownTags(userId), rulesOf(userId))));
-      db.update(notes).set({ text, updatedAt: now, ...(patch.remindAt !== undefined && { remindAt: patch.remindAt, remindedAt: null }) }).where(eq(notes.id, id)).run();
+      db.update(notes).set({ text, updatedAt: now, ...(patch.remindAt !== undefined && { remindAt: patch.remindAt, remindedAt: null }), ...(patch.happenedOn !== undefined && { happenedOn: patch.happenedOn }) }).where(eq(notes.id, id)).run();
       if (tags) setTags(id, tags);
       if (patch.links) setLinks(userId, id, patch.links);
     });
@@ -210,7 +211,7 @@ export function createNotes(db: Db) {
       pieces.forEach((p, i) => {
         if (i === 0) db.update(notes).set({ text: p.text, updatedAt: now }).where(eq(notes.id, id)).run();
         // A millisecond apart, so the pieces stay in the order they were said in a newest-first heap.
-        else db.insert(notes).values({ id: p.id, userId, text: p.text, createdAt: row.createdAt - i, updatedAt: now }).run();
+        else db.insert(notes).values({ id: p.id, userId, text: p.text, happenedOn: row.happenedOn, createdAt: row.createdAt - i, updatedAt: now }).run();
         setTags(p.id, tags[i]);
       });
       for (const p of pieces.slice(1)) addLinks(userId, p.id, [id]);

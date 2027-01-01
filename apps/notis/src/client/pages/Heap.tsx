@@ -5,9 +5,10 @@ import { parseList } from "@/shared/list";
 import { everyone, newPerson, suggestions, tagsFor, whoIn } from "@/shared/people";
 import { filterNotes, startsWord, tagUse } from "@/shared/search";
 import { isPerson, tagKey, tagName, tagsNotIn } from "@/shared/tags";
+import { noteDay, noteTime } from "@/shared/happened";
 import { daysBetween, localDay } from "@/shared/when";
 import { AllTags } from "../components/AllTags";
-import { BackIcon, BellIcon, CloseIcon, LinkIcon, MicIcon, SearchIcon } from "../components/icons";
+import { BackIcon, BellIcon, CloseIcon, LinkIcon, MicIcon, PenIcon, SearchIcon } from "../components/icons";
 import { Lead, personPath } from "../components/Lead";
 import { Thumbs } from "../components/Pictures";
 import { NewBar } from "../components/NewBar";
@@ -65,7 +66,7 @@ export function Heap() {
   const lead = useMemo(() => suggestions(notes, people, { now: Date.now() })[0], [notes, people]);
   // Gone once something is said, and it never counts the days that were missed.
   const today = localDay(now);
-  const toldToday = useMemo(() => notes.some((n) => localDay(n.createdAt) === today && n.tags.some((x) => tagKey(x) === tagKey(DIARY))), [notes, today]);
+  const toldToday = useMemo(() => notes.some((n) => noteDay(n) === today && n.tags.some((x) => tagKey(x) === tagKey(DIARY))), [notes, today]);
   const plain = !tag && !search && !coming;
   // Looking at a tag, its lists come first: they are what one comes back to.
   const pinned = tag && !search ? hits.filter((n) => parseList(n.text)) : [];
@@ -107,7 +108,12 @@ export function Heap() {
       )}
       {plain && <Due notes={reminders.filter((n) => n.remindAt! <= now)} />}
       {plain && lead && <Lead s={lead} />}
-      {plain && loaded && !toldToday && <Link to={`/lapp/ny?rost=1&tagg=${encodeURIComponent(DIARY)}`} className={cn(textButton, "min-h-13 justify-between border-b border-border font-semibold")}>{t("diary.start")}<MicIcon className="size-5" /></Link>}
+      {plain && loaded && !toldToday && (
+        <div className="flex border-b border-border">
+          <Link to={`/lapp/ny?rost=1&tagg=${encodeURIComponent(DIARY)}`} className={cn(textButton, "min-h-13 flex-1 justify-between font-semibold")}>{t("diary.start")}<MicIcon className="size-5" /></Link>
+          <Link to={`/lapp/ny?tagg=${encodeURIComponent(DIARY)}`} aria-label={t("diary.write")} title={t("diary.write")} className={cn(textButton, "-mr-3 ml-2 min-h-13 w-11 justify-center")}><PenIcon className="size-5" /></Link>
+        </div>
+      )}
       {tag && isPerson(tag) && <Link to={personPath(tag)} className={cn(textButton, "min-h-13 justify-between border-b border-border font-semibold")}>{t("heap.person", { name: tagName(tag) })}<BackIcon className="size-5 rotate-180" /></Link>}
       {tag && !isPerson(tag) && <button type="button" className={cn(textButton, "min-h-13 w-full border-b border-border text-muted-foreground")} onClick={() => setRenaming(true)}>{t("rename.open", { tag })}</button>}
       {renaming && tag && <RenameTag tag={tag} onClose={() => setRenaming(false)} onDone={(to) => show({ tag: to ?? "", search })} />}
@@ -132,11 +138,11 @@ export function Heap() {
   );
 }
 
-/** Notes under the day they were made, so the day is said once. */
+/** Notes under the day they were made or are about, so the day is said once. */
 export function Days({ notes, unsent }: { notes: Note[]; unsent: ReadonlySet<string> }) {
   const days: { label: string; notes: Note[] }[] = [];
   for (const n of notes) {
-    const label = dayLabel(n.createdAt);
+    const label = dayLabel(noteTime(n));
     if (days.at(-1)?.label === label) days.at(-1)!.notes.push(n);
     else days.push({ label, notes: [n] });
   }

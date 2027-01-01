@@ -1,0 +1,1 @@
+ALTER TABLE `notes` ADD `happened_on` text;

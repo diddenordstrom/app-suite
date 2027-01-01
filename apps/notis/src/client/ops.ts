@@ -1,4 +1,5 @@
 import type { Note, Person, PersonPatch, Picture, Rules } from "@/shared/api";
+import { newestFirst } from "@/shared/happened";
 import { newPerson, renamePerson } from "@/shared/people";
 import { autoLinks, mergeText, polish, rulesRenamed, rulesWithout, taggerFor } from "@/shared/rules";
 import { dropInText, type Known, renameIn, renameInText, retag, splitTags, tagKey, uniqueTags, withNames } from "@/shared/tags";
@@ -10,7 +11,7 @@ import { dropInText, type Known, renameIn, renameInText, retag, splitTags, tagKe
 export type Op =
   | { kind: "text"; id: string; text: string; tags: string[]; createdAt: number }
   | { kind: "voice"; id: string; rec: string; tags: string[]; createdAt: number; mime: string; data: ArrayBuffer }
-  | { kind: "update"; id: string; text?: string; /** The text the edit was made on. */ base?: string; tags?: string[]; links?: string[]; remindAt?: number | null }
+  | { kind: "update"; id: string; text?: string; /** The text the edit was made on. */ base?: string; tags?: string[]; links?: string[]; remindAt?: number | null; happenedOn?: string | null }
   | { kind: "split"; id: string; pieces: { id: string; text: string }[] }
   | { kind: "remove"; id: string }
   | { kind: "restore"; note: Note }
@@ -35,7 +36,7 @@ export function knownTags({ notes, people }: Pick<World, "notes" | "people">): K
   return withNames([...notes.flatMap((n) => n.tags), ...people.map((p) => p.tag)], people);
 }
 
-const byNewest = (notes: Note[]) => notes.sort((a, b) => b.createdAt - a.createdAt || (a.id < b.id ? 1 : -1));
+export const byNewest = (notes: Note[]) => notes.sort(newestFirst);
 /** A link goes both ways, so changing one note's links changes the others' too. */
 function withLinks(notes: readonly Note[], id: string, links: readonly string[]): Note[] {
   const there = new Set(notes.map((n) => n.id));
@@ -83,7 +84,7 @@ function applyToNotes(world: World, op: Exclude<Op, { kind: "person" | "forget" 
   const tagger = taggerFor(known, rules);
   const change = (id: string, f: (n: Note) => Note) => notes.map((n) => (n.id === id ? f(n) : n));
   const add = (n: Note) => (notes.some((x) => x.id === n.id) ? [...notes] : withLinks(byNewest([...notes, n]), n.id, n.links));
-  const blank = { text: "", links: [], recordings: [], pictures: [], remindAt: null };
+  const blank = { text: "", links: [], recordings: [], pictures: [], remindAt: null, happenedOn: null };
   switch (op.kind) {
     case "text": {
       const text = polish(op.text, known, rules);
@@ -107,8 +108,9 @@ function applyToNotes(world: World, op: Exclude<Op, { kind: "person" | "forget" 
     case "update": {
       const next = change(op.id, (n) => {
         const text = op.text === undefined ? n.text : mergeText(op.base ?? n.text, op.text, n.text);
-        return { ...n, text, ...(op.remindAt !== undefined && { remindAt: op.remindAt }), tags: op.tags ?? (text === n.text ? n.tags : retag(n.tags, n.text, text, tagger)) };
+        return { ...n, text, ...(op.remindAt !== undefined && { remindAt: op.remindAt }), ...(op.happenedOn !== undefined && { happenedOn: op.happenedOn }), tags: op.tags ?? (text === n.text ? n.tags : retag(n.tags, n.text, text, tagger)) };
       });
+      if (op.happenedOn !== undefined) byNewest(next);
       return op.links ? withLinks(next, op.id, op.links) : next;
     }
     case "split": {

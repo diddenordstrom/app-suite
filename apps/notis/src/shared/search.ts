@@ -1,4 +1,5 @@
 import type { Note } from "./api";
+import { noteTime } from "./happened";
 import { tagKey } from "./tags";
 
 const DATE = new Intl.DateTimeFormat("sv", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
@@ -8,7 +9,7 @@ export function filterNotes(notes: readonly Note[], search: string, keys: readon
   const words = search.toLocaleLowerCase("sv").split(/\s+/).filter(Boolean);
   return notes.filter((n) => {
     if (keys && !n.tags.some((t) => keys.includes(tagKey(t)))) return false;
-    const hay = `${n.text} ${n.tags.join(" ")} ${DATE.format(n.createdAt)}`.toLocaleLowerCase("sv");
+    const hay = `${n.text} ${n.tags.join(" ")} ${DATE.format(noteTime(n))}`.toLocaleLowerCase("sv");
     return words.every((w) => hay.includes(w));
   });
 }

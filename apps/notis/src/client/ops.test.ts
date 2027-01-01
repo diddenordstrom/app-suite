@@ -5,7 +5,7 @@ import { DEFAULT_RULES } from "@/shared/rules";
 import { filterNotes } from "@/shared/search";
 import { applyOp, type Op, type World } from "./ops";
 
-const note = (id: string, text: string, tags: string[] = [], createdAt = 1): Note => ({ id, text, tags, links: [], recordings: [], pictures: [], remindAt: null, createdAt, updatedAt: 1 });
+const note = (id: string, text: string, tags: string[] = [], createdAt = 1): Note => ({ id, text, tags, links: [], recordings: [], pictures: [], remindAt: null, happenedOn: null, createdAt, updatedAt: 1 });
 const run = (start: Note[], ...ops: Op[]) => ops.reduce<World>(applyOp, { notes: start, people: [], rules: DEFAULT_RULES }).notes;
 
 describe("applyOp", () => {
@@ -19,6 +19,13 @@ describe("applyOp", () => {
     const after = run([note("a", "Hej")], voice("a"), voice("a"), voice("b"));
     expect(after).toMatchObject([{ id: "b", text: "", tags: ["#x"], recordings: [{ status: "waiting" }] }, { id: "a", text: "Hej", tags: [], recordings: [{ id: "r-a" }] }]);
     expect(after[1].recordings).toHaveLength(1);
+  });
+  it("moves a note to the day it is about, and back", () => {
+    const start = [note("b", "Ny", [], Date.UTC(2026, 11, 26, 9)), note("a", "Gammal", [], Date.UTC(2026, 11, 20, 9))];
+    const moved = run(start, { kind: "update", id: "b", happenedOn: "2026-12-12" });
+    expect(moved.map((n) => [n.id, n.happenedOn])).toEqual([["a", null], ["b", "2026-12-12"]]);
+    expect(run(moved, { kind: "update", id: "b", text: "Nyare" })[1].happenedOn).toBe("2026-12-12");
+    expect(run(moved, { kind: "update", id: "b", happenedOn: null }).map((n) => n.id)).toEqual(["b", "a"]);
   });
   it("links both ways, and lets go both ways", () => {
     const linked = run([note("a", "1"), note("b", "2")], { kind: "update", id: "a", links: ["b", "gone"] });

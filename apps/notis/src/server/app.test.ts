@@ -140,6 +140,22 @@ describe("text notes", () => {
   });
 });
 
+describe("the day it happened", () => {
+  it("decides a note's place, is kept when it is split, and can be taken back", async () => {
+    const first = await write("Först");
+    const story = await write("Vi åt ute. Sen gick vi hem.");
+    const day = (happenedOn: unknown) => call("PATCH", `/notes/${story}`, { happenedOn });
+    expect((await day("2026-12-12")).status).toBe(200);
+    expect((await list()).map((n) => [n.id, n.happenedOn])).toEqual([[first, null], [story, "2026-12-12"]]);
+    const rest = id();
+    await call("POST", `/notes/${story}/split`, { pieces: [{ id: story, text: "Vi åt ute." }, { id: rest, text: "Sen gick vi hem." }] });
+    expect((await list()).map((n) => [n.id, n.happenedOn])).toEqual([[first, null], [story, "2026-12-12"], [rest, "2026-12-12"]]);
+    await day(null);
+    expect((await list()).map((n) => n.id)).toEqual([story, first, rest]);
+    for (const wrong of ["2027-02-01", "12 december", 5]) expect((await day(wrong)).status).toBe(400);
+  });
+});
+
 describe("splitting", () => {
   it("makes a note per piece, in order, and people follow along", async () => {
     const noteId = await write("Karin fick jobb. Hon vill ha en stekpanna.", ["@Karin", "#klappar"]);

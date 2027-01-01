@@ -1,6 +1,7 @@
 import { withoutStrikes } from "./rows";
 import { startsWord } from "./search";
 import type { Day, Note, Person, PersonPatch } from "./api";
+import { newestFirst, noteTime } from "./happened";
 import { parseList } from "./list";
 import { partsOf } from "./names";
 import { plain } from "./markdown";
@@ -137,7 +138,7 @@ export function nextDay(d: Day, today: string): { on: string; years: number } | 
 
 /** The last time they were in touch: when the user said so, or else the last note about them (a gift idea or a list is no talk). */
 export function lastContact(p: Person, about: readonly Note[]): number | null {
-  const times = [...(p.contactAt ? [p.contactAt] : []), ...about.filter((n) => !isGift(n) && !parseList(n.text)).map((n) => n.createdAt)];
+  const times = [...(p.contactAt ? [p.contactAt] : []), ...about.filter((n) => !isGift(n) && !parseList(n.text)).map(noteTime)];
   return times.length ? Math.max(...times) : null;
 }
 
@@ -147,7 +148,7 @@ const tidy = (s: string) => s.replace(/(?:\s+[@#][\p{L}\p{N}_-]+[.,]?)+$/u, "").
 /** What was last talked about: up to `max` short sentences from the latest notes, in the user's own words. */
 export function lastTopics(about: readonly Note[], max = 2): string[] {
   const out: string[] = [];
-  for (const n of [...about].sort((a, b) => b.createdAt - a.createdAt)) {
+  for (const n of [...about].sort(newestFirst)) {
     if (!n.text || isGift(n) || parseList(n.text)) continue;
     for (const s of splitSentences(plain(n.text.slice(0, 1500))).map(tidy)) {
       // "Det var kul" says nothing next time.

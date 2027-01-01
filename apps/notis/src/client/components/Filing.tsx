@@ -7,6 +7,7 @@ import { t } from "../i18n";
 import { knownTags } from "../ops";
 import { act, useStore } from "../store";
 import { cn } from "../ui";
+import { Happened } from "./Happened";
 import { CloseIcon, LinkIcon, PlusIcon } from "./icons";
 import { NotePicker, PickRow } from "./NotePicker";
 import { lineOf } from "./NoteText";
@@ -70,6 +71,7 @@ export function Filing({ note, before, inSheet }: { note: Note; /** Saves what i
           {input.trim() && <button type="submit" className={cn(textButton, "pl-3")}>{t("common.add")}</button>}
         </form>
       </section>
+      <Happened note={note} before={before} />
       <Reminder note={note} before={before} />
       <section>
         <h2 className={small}>{t("links.title")}</h2>

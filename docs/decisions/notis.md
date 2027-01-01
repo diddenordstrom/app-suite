@@ -3,7 +3,7 @@ title: Notis: one heap of notes, sorted by date, tags, search and links
 summary: Why Notis has no folders, one view for writing, speaking and editing, rules the user can see for tags and links, people to keep in touch with, speech to text in its own memory-limited container, Markdown and pictures, the MCP connection, and what is not built yet
 type: decision
 status: accepted
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # Notis
@@ -14,13 +14,14 @@ An app for remembering things about people and everyday life, and for ideas: say
 
 - **One heap, no folders.** Everything lies in one place and is found by date, tag, search and links. `@` is a person, `#` is everything else.
 - **One view for a note.** New or old, typed or spoken, read or changed: the same page ([`NotePage.tsx`](../../apps/notis/src/client/pages/NotePage.tsx)). A recording is only a way of adding text; it goes last in the note, also in one that is being typed in, and becomes rows on a list.
-- **A question when a new note is saved.** A sheet shows the tags and links the rules set and those they only suggest. It can be turned off. Leaving a note any other way saves it without asking.
+- **A question when a new note is saved.** A sheet shows the tags and links the rules set and those they only suggest. It can be turned off, and never comes for the diary. Leaving a note any other way saves it without asking.
 - **Newsprint, not Skymning's paper and lavender.** No cards or shadows; type, hairlines and one plum ink, in the app's own `tokens.css`.
 
 ## Text and pictures
 
 - **Notes are Markdown.** An open note is shown as print, and is the Markdown itself from the moment it is tapped until it is left, with the caret where the tap was. Still one view: plain text looks the same either way. A row of buttons (heading, bold, bullets, checklist, quote) is one tap away for those who don't remember the marks. No rich-text editor: the text stays readable in any program, and documents that are Markdown already can be pasted as they are.
 - Rendered with react-markdown: HTML in a note is shown as text, and a picture from another site becomes a link, since loading it would tell that site the note was read. Tags in code, colours and package names are not tags.
+- **The day it happened** can differ from the day it was written ("Hände den", [`happened.ts`](../../apps/notis/src/shared/happened.ts)). The note then stands on that day in the heap, in Tid, in search and as last contact with a person; when it was written is kept, since "på fredag" in the text counts from there. A past day the text names ("12 december 2026", "i går", "i lördags") is offered and never set, since a note can name a day without being about it. Moving yesterday's diary note to yesterday leaves today's question open. Days that come back every year belong on the person instead. No days ahead: those are for the reminder and the calendar.
 - **Pictures** are attached to a note, not placed in its text, so the text stays clean. The phone makes them small (1800 px, a few hundred kB) and draws them anew, which also leaves out where they were taken. They are in the database like the recordings, so backup and offline work the same way; the export writes them as files.
 - **The row of tags** has the eight subjects most in use lately and a sheet with all of them. People are not in it: they have their own tab, and searching the heap finds people and tags before notes. A person shows in the row only while the heap is filtered on them.
 - **Town, not address.** The phone's contacts keep addresses; Notis has the town so that it can answer who to meet there. Searching for a town on the heap or among people lists who lives there, the one it has been longest since first. Towns already used are offered in the field, so that each is spelled one way.
@@ -50,7 +51,7 @@ The rules are the user's, on their own page, and run the same on the phone and o
 
 ## The diary
 
-A diary is notes with `#dagbok`, not a mode of its own. A push can ask for "dagens lapp" at a time the user picks, off from the start, and is silent on days that already have one. It opens a new note with the tag set and one question. The heap has a row, "Prata av dig om dagen", until something is said that day; it starts recording and shows one question at a time to begin from, with another a tap away. No moods, templates or streaks: they make it homework, and a broken streak is a reason to stop.
+A diary is notes with `#dagbok`, not a mode of its own. A push can ask for "dagens lapp" at a time the user picks, off from the start, and is silent on days that already have one. It opens a new note with the tag set and one question. The heap has a row, "Prata av dig om dagen", until something is said that day; it starts recording and shows one question at a time to begin from, with another a tap away. Writing is as near: a pen on the same row, which never asks for the microphone, and "Skriv i stället" while it records, which throws away what was recorded (it can be taken back) and keeps the question above the field. Each day has its own question, the same in the push and on the page, from a list of nineteen in [`diary.ts`](../../apps/notis/src/shared/diary.ts), mostly about oneself: the same first question every day stops being read. One and not three, since three every day is a form. "Var hör den hemma?" is not asked after a diary note, so that it takes a minute and ends there. No moods, templates or streaks: they make it homework, and a broken streak is a reason to stop.
 
 ## The phone's calendar
 

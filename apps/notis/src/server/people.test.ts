@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { PushMessage } from "@homelab/server-kit";
 import type { NotesResponse, Prefs } from "../shared/api";
+import { QUESTIONS, questionOf } from "../shared/diary";
 import { createApp } from "./app";
 import { loadConfig } from "./config";
 import { createDb, type Db } from "./db";
@@ -120,10 +121,11 @@ describe("the diary question", () => {
     clock += 3 * HOUR;
     await tick();
     await tick();
-    expect(sent).toEqual([{ title: "Skriv dagens lapp", body: "Vad vill du minnas av i dag? En mening räcker.", url: "/lapp/ny?tagg=%23dagbok", tag: "notis-diary" }]);
+    expect(sent).toEqual([{ title: "Skriv dagens lapp", body: `${QUESTIONS[questionOf("2027-03-07")].sv} En mening räcker.`, url: "/lapp/ny?tagg=%23dagbok", tag: "notis-diary" }]);
     clock += 24 * HOUR;
     await tick();
     expect(sent).toHaveLength(2);
+    expect(sent[1].body).toBe(`${QUESTIONS[questionOf("2027-03-08")].sv} En mening räcker.`);
     await call("PATCH", "/prefs", { diaryTime: null });
     clock += 24 * HOUR;
     await tick();
@@ -144,6 +146,14 @@ describe("the diary question", () => {
     await call("DELETE", `/notes/${await write("Fel", ["#dagbok"])}`);
     await tick();
     expect(sent).toHaveLength(2);
+  });
+  it("is still asked when what was written today is about yesterday", async () => {
+    await call("PATCH", "/prefs", { diaryTime: "21:00" });
+    const { sent, tick } = diary();
+    await call("PATCH", `/notes/${await write("Åt ute i går", ["#dagbok"])}`, { happenedOn: "2027-03-06" });
+    clock += 3 * HOUR;
+    await tick();
+    expect(sent).toHaveLength(1);
   });
   it("starts tomorrow when the time has passed, and refuses nonsense", async () => {
     const { sent, tick } = diary();
