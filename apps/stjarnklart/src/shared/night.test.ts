@@ -65,6 +65,14 @@ describe("what there is to find", () => {
   });
 });
 
+describe("a year", () => {
+  it("has a night for everything that has a place in the sky, from the south of Sweden", () => {
+    const south = placeOf("jonkoping")!, left = new Set(ITEMS.filter((x) => x.kind !== "moment"));
+    for (let d = "2027-01-01"; d < "2028-01-01" && left.size; d = addDays(d, 5)) { const n = createNight(d, south); for (const x of left) if (best(x, n)) left.delete(x); }
+    expect([...left].map((x) => x.id)).toEqual([]);
+  });
+});
+
 describe("a night", () => {
   it("lasts until eight in the morning, in Swedish time whatever the season", () => {
     expect(nightOf(at("2027-01-02", "07:59"))).toBe("2027-01-01");

@@ -95,7 +95,9 @@ export const isPlanet = (id: string): id is Planet => (PLANETS as readonly strin
 
 /** How dark it must be (the sun's height) and how high it must stand to be worth looking for. */
 export const darkFor = (x: Item) => (x.kind === "planet" ? (x.id === "Merkurius" ? -4 : -5) : x.level === 2 ? -13 : -8);
-export const lowest = (x: Item) => (x.kind === "planet" ? (x.id === "Merkurius" ? 3 : 7) : x.kind === "constellation" ? 20 : 13);
+/** Some constellations never come high this far north, and would otherwise never be up: they are taken as they are. */
+const SOUTHERN = -10;
+export const lowest = (x: Item) => (x.kind === "planet" ? (x.id === "Merkurius" ? 3 : 7) : x.kind === "constellation" ? (Math.asin(MIDDLE[x.id]![2]) / D < SOUTHERN ? 7 : 20) : 13);
 
 const GALAXY_POLE: Vec = [-0.8677, -0.1981, 0.456];
 /** Degrees from where the phone points to the thing. The Milky Way is a band, so any part of it counts. */
