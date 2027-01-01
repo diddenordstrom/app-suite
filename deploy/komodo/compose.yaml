@@ -9,6 +9,11 @@
 #   cd /etc/komodo/setup && docker compose -p komodo --env-file compose.env up -d
 # (copy this file and compose.env.example there first; see ../README.md)
 
+# Docker sets no limit itself: FerretDB and Postgres wrote over 2 GB of log on the system disk.
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "5m", max-file: "2" }
+
 services:
   # The tunnel lives here, not in a stack Komodo deploys: taking that stack down would cut off every
   # hostname, Komodo's UI included. Its public hostnames are set in the Cloudflare dashboard, and it
@@ -20,6 +25,7 @@ services:
     labels:
       komodo.skip: # keep the tunnel up when Komodo stops all containers
     restart: unless-stopped
+    logging: *logging
     command: tunnel --no-autoupdate run
     environment:
       TUNNEL_TOKEN: ${TUNNEL_TOKEN}
@@ -31,6 +37,7 @@ services:
     labels:
       komodo.skip: # keep routing when Komodo stops all containers
     restart: unless-stopped
+    logging: *logging
     command:
       - --providers.docker=true
       - --providers.docker.exposedbydefault=false # only containers with traefik.enable=true
@@ -51,6 +58,7 @@ services:
     labels:
       komodo.skip: # keep it running when Komodo stops all containers
     restart: unless-stopped
+    logging: *logging
     volumes:
       - postgres-data:/var/lib/postgresql/data
     environment:
@@ -70,6 +78,7 @@ services:
     labels:
       komodo.skip:
     restart: unless-stopped
+    logging: *logging
     depends_on:
       postgres:
         condition: service_healthy
@@ -82,6 +91,7 @@ services:
     image: ghcr.io/moghtech/komodo-core:${COMPOSE_KOMODO_IMAGE_TAG:-2}
     init: true
     restart: unless-stopped
+    logging: *logging
     depends_on:
       ferretdb:
         condition: service_healthy # core exits if the database is not there at start
@@ -101,6 +111,7 @@ services:
     image: ghcr.io/moghtech/komodo-periphery:${COMPOSE_KOMODO_IMAGE_TAG:-2}
     init: true
     restart: unless-stopped
+    logging: *logging
     depends_on: [core]
     env_file: ./compose.env
     volumes:
