@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2027-01-02 · decision · Recept: a dish for every day of the week ([log/2027-01.md](log/2027-01.md))
 - 2027-01-02 · decision · Recept: read a dish before it is put on a day ([log/2027-01.md](log/2027-01.md))
 - 2027-01-01 · decision · A new app needs no secrets of its own ([log/2027-01.md](log/2027-01.md))
 - 2027-01-01 · decision · Each app's server is one bundled file ([log/2027-01.md](log/2027-01.md))
@@ -11,7 +12,6 @@
 - 2027-01-01 · decision · Stjärnklart: a black sky that fills with the real stars ([log/2027-01.md](log/2027-01.md))
 - 2027-01-01 · decision · Stjärnklart: the places to go to live in the settings ([log/2027-01.md](log/2027-01.md))
 - 2027-01-01 · decision · Stjärnklart: places to go to, and which way it gets darker ([log/2027-01.md](log/2027-01.md))
-- 2027-01-01 · decision · Stjärnklart: a screen each, in the suite's Skymning, and eclipses of the sun ([log/2027-01.md](log/2027-01.md))
 
 ## Pages
 
