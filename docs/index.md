@@ -4,7 +4,7 @@
 
 ## Recent activity
 
-- 2027-01-02 · decision · Recept: a dish for every day of the week ([log/2027-01.md](log/2027-01.md))
+- 2027-01-02 · decision · Recept: the days that get a dish are tapped ([log/2027-01.md](log/2027-01.md))
 - 2027-01-02 · decision · Recept: read a dish before it is put on a day ([log/2027-01.md](log/2027-01.md))
 - 2027-01-01 · decision · A new app needs no secrets of its own ([log/2027-01.md](log/2027-01.md))
 - 2027-01-01 · decision · Each app's server is one bundled file ([log/2027-01.md](log/2027-01.md))
