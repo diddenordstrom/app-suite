@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { PushLang, PushMessage } from "@homelab/server-kit";
-import type { CloudsResponse, StateResponse } from "../shared/api";
+import { type CalendarResponse, type CloudsResponse, DEFAULT_PREFS, type StateResponse } from "../shared/api";
 import { ITEMS } from "../shared/items";
 import { at, createNight, suggest } from "../shared/night";
 import { isHere, placeOf } from "../shared/places";
@@ -80,11 +80,11 @@ describe("places to go to", () => {
 
 describe("settings", () => {
   it("take only what there is", async () => {
-    expect((await state()).prefs).toEqual({ place: "stockholm", latest: "23:00" });
-    expect(await (await call("PATCH", "/prefs", { place: "kiruna" })).json()).toEqual({ place: "kiruna", latest: "23:00" });
+    expect((await state()).prefs).toEqual(DEFAULT_PREFS);
+    expect(await (await call("PATCH", "/prefs", { place: "kiruna" })).json()).toEqual({ ...DEFAULT_PREFS, place: "kiruna" });
     expect(await (await call("PATCH", "/prefs", { place: "58.00,13.50" })).json()).toMatchObject({ place: "58.00,13.50" });
     // Finer than it is kept, and too far away.
-    for (const p of [{ place: "59.3293,18.0686" }, { place: "48.85,2.35" }, { latest: "03:00" }]) expect((await call("PATCH", "/prefs", p)).status).toBe(400);
+    for (const p of [{ place: "59.3293,18.0686" }, { place: "48.85,2.35" }, { latest: "03:00" }, { events: ["comets"] }, { events: "dark" }]) expect((await call("PATCH", "/prefs", p)).status).toBe(400);
   });
 });
 
@@ -198,5 +198,41 @@ describe("the notification", () => {
     for (const x of ITEMS) store.save(me, { id: x.id, date: "2027-01-01", place: "", note: "" }, 1);
     await run("18:00");
     expect(sent).toHaveLength(0);
+  });
+});
+
+describe("the calendar to subscribe to", () => {
+  const link = async (method = "GET", body?: unknown) => (await (await call(method, "/calendar", body)).json()) as CalendarResponse;
+  const path = (l: CalendarResponse) => (l.enabled ? new URL(l.url).pathname : "/api/none");
+  const file = async (l: CalendarResponse) => { const r = await app.request(path(l)); return { status: r.status, type: r.headers.get("content-type"), text: (await r.text()).replace(/\r\n /g, "") }; };
+  it("is off until asked for, and its link stops when it is turned off or made anew", async () => {
+    expect(await link()).toEqual({ enabled: false });
+    const a = await link("POST", { lang: "sv" });
+    expect(await link()).toEqual(a);
+    expect((await file(a)).status).toBe(200);
+    expect(await link()).toMatchObject({ enabled: true, fetchedAt: clock });
+    const b = await link("POST", { lang: "en" });
+    expect((await file(a)).status).toBe(404);
+    expect((await file(b)).text).toContain("SUMMARY:Eclipse of the sun");
+    await link("DELETE");
+    expect((await file(b)).status).toBe(404);
+    expect((await app.request("/api/calendar/guess/stjarnklart.ics")).status).toBe(404);
+  });
+  it("has whole days, and the last day of a week counted in", async () => {
+    const { text, type } = await file(await link("POST", { lang: "sv" }));
+    expect(type).toContain("text/calendar");
+    expect(text).toContain("DTSTART;VALUE=DATE:20270802\r\nDTEND;VALUE=DATE:20270803\r\nSUMMARY:Solförmörkelse");
+    expect(text).toContain("DTSTART;VALUE=DATE:20270203\r\nDTEND;VALUE=DATE:20270210\r\nSUMMARY:Mörkast\\, utan måne");
+    expect(text).not.toMatch(/DTSTART:|undefined|NaN|\{\w+\}/);
+    const ids = text.match(/UID:.*/g)!;
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+  it("has only the kinds that are wanted, and keeps the same link", async () => {
+    const l = await link("POST", { lang: "sv" });
+    await call("PATCH", "/prefs", { events: ["eclipses"] });
+    expect((await file(l)).text.match(/SUMMARY:.*/g)).toEqual(["SUMMARY:Solförmörkelse"]);
+    await call("PATCH", "/prefs", { events: [] });
+    expect((await state()).prefs.events).toEqual([]);
+    expect((await file(l)).text).not.toContain("BEGIN:VEVENT");
   });
 });

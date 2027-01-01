@@ -1,5 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { DEFAULT_PREFS, type Find, type Prefs } from "../shared/api";
+import { EVENT_KINDS } from "../shared/events";
 import type { Spot } from "../shared/spots";
 import { itemOf } from "../shared/items";
 import type { Db } from "./db";
@@ -7,9 +8,10 @@ import { finds, prefs, spots } from "./db/schema";
 
 export function createStore(db: Db) {
   const row = (userId: number) => db.select().from(prefs).where(eq(prefs.userId, userId)).get();
-  const getPrefs = (userId: number): Prefs => { const r = row(userId); return r ? { place: r.place, latest: r.latest } : DEFAULT_PREFS; };
-  const write = (userId: number, v: Partial<Prefs> & { toldOn?: string }) => {
-    db.insert(prefs).values({ userId, ...getPrefs(userId), ...v }).onConflictDoUpdate({ target: prefs.userId, set: v }).run();
+  const getPrefs = (userId: number): Prefs => { const r = row(userId); return r ? { place: r.place, latest: r.latest, events: r.events === null ? [...EVENT_KINDS] : EVENT_KINDS.filter((k) => r.events!.split(",").includes(k)) } : DEFAULT_PREFS; };
+  const write = (userId: number, { events, ...rest }: Partial<Prefs> & { toldOn?: string }) => {
+    const v = { ...rest, ...(events && { events: events.join(",") }) }, { place, latest } = getPrefs(userId);
+    db.insert(prefs).values({ userId, place, latest, ...v }).onConflictDoUpdate({ target: prefs.userId, set: v }).run();
   };
   return {
     /** What an older or newer version called something else is left out, not lost. */

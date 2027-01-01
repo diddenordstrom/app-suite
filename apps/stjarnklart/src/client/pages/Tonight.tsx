@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { type ReactNode, useMemo } from "react";
 import { ITEMS, itemOf } from "@/shared/items";
 import { faintest } from "@/shared/light";
 import { type Clouds, type Night, nextClear, suggest } from "@/shared/night";
@@ -31,7 +31,7 @@ function Strip({ night, label }: { night: Night; label: string }) {
   );
 }
 
-export function Tonight({ night, place, clouds, loading, found, station, rare, ratio, spots, seat, onHome }: { night: Night; place: Place; clouds: Clouds; loading: boolean; found: ReadonlySet<string>; /** The space station's passes that are still to come tonight. */ station: Pass[]; /** What is up tonight and not most nights. */ rare: Rare[]; /** How bright the sky is there (light.ts). */ ratio: number | null; spots: SpotNight[]; /** The place one is at, when that is not home. */ seat: Spot | null; onHome: () => void }) {
+export function Tonight({ ahead, night, place, clouds, loading, found, station, rare, ratio, spots, seat, onHome }: { /** What is worth keeping an eye on later. */ ahead: ReactNode; night: Night; place: Place; clouds: Clouds; loading: boolean; found: ReadonlySet<string>; /** The space station's passes that are still to come tonight. */ station: Pass[]; /** What is up tonight and not most nights. */ rare: Rare[]; /** How bright the sky is there (light.ts). */ ratio: number | null; spots: SpotNight[]; /** The place one is at, when that is not home. */ seat: Spot | null; onHome: () => void }) {
   const limit = ratio === null ? null : faintest(ratio);
   const picks = useMemo(() => suggest(night, found, { limit }), [night, found, limit]);
   const away = useMemo(() => (seat ? null : trip(spots, limit, found)), [seat, spots, limit, found]), darker = seat ? null : darkest(spots, ratio);
@@ -73,6 +73,7 @@ export function Tonight({ night, place, clouds, loading, found, station, rare, r
           ))}
         </section>
       )}
+      {ahead}
       {ratio !== null && <LightCard ratio={ratio} at={seat?.name ?? null} />}
       <PhoneRed />
       <h2 className="mt-7 text-xl">{t("tonight.sky")}</h2>

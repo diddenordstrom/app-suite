@@ -76,6 +76,17 @@ Jupiter can wait until tomorrow; northern lights can't. So what is only tonight 
 - **They get a notification of their own,** besides the one a night, also to one who has found them before. It still has to be clear. It comes at the latest hour chosen in Settings if the thing itself is later: whether to stay up is not for us to say.
 - **What is about to leave** comes earlier among the ordinary suggestions, planets above all. That is how Mercury gets its turn.
 
+## What is coming up
+
+The notification says that it is tonight. What can be told long ahead is in a calendar (`shared/events.ts`), reckoned on the phone for where one lives.
+
+- **Five kinds, each can be left out:** the three rich showers of shooting stars, eclipses, planets (Jupiter, Mars and Saturn at their nearest, and the weeks Mercury shows in the evening), dark nights (the week around each new moon, the last truly dark night of spring and the first of August) and the season for northern lights.
+- **Northern lights have a season and no dates.** The chance is greatest within two weeks of the equinoxes. Which night is not known more than three days ahead, so that stays with the notification. So do the clouds.
+- **The next three are on tonight,** and the whole calendar is a page under it, not a tab of its own. A month at a time, with the moon for each night, since that is what decides how dark it gets.
+- **The phone's own calendar can subscribe** through a secret link, as in [Fartlek](fartlek-calendar-feed.md) (`server/calendar.ts`), made from the page and linked from the settings. Everything is whole days, so that nothing collides with what is planned, and the hour is in the text. It follows the kinds that are chosen and where one lives.
+- **The token is encrypted with the session secret,** so the app needed no new secret. Should that be changed, calendars that subscribe go on working, but the link can't be shown again and a new one has to be made.
+- Dates are checked against the almanac's for 2027.
+
 ## The phone and the server
 
 The sky, the suggestions and the aiming are reckoned on the phone, and what is found is kept there first and sent when there is network, since dark places seldom have any. The server keeps a copy, fetches the clouds and sends the notification, which a web app on an iPhone can't do by itself. Doing without a server was considered: everything but the notification would have worked, but a lost phone would have taken the collection with it.

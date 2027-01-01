@@ -20,7 +20,7 @@ export type Kp = readonly (readonly [number, number])[];
 const KP_HOURS = 3;
 
 /** The three rich enough to go out for, by the evening the night begins, and the hour the most fall. */
-const SHOWERS: { name: Shower; evening: string; best: string }[] = [
+export const SHOWERS: { name: Shower; evening: string; best: string }[] = [
   { name: "quadrantids", evening: "01-03", best: "05:00" },
   { name: "perseids", evening: "08-12", best: "02:00" },
   { name: "geminids", evening: "12-13", best: "01:00" },
