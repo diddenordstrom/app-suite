@@ -1,3 +1,4 @@
+import { isOut } from "../shared/diet";
 import type { AuthUser, McpTool } from "@homelab/server-kit";
 import { ingredientLines } from "../shared/amounts";
 import { COURSES, MAX_TAGS, type Meal, type Recipe, type RecipeInput } from "../shared/api";
@@ -55,7 +56,7 @@ export function mcpTools(kitchen: Kitchen, now: () => string, fetchPage?: Get): 
     const c = cooked(h.meals, now()).get(r.id);
     return {
       id: r.id, title: r.title, minutes: r.minutes, difficulty: r.difficulty, tags: r.tags, cooked: c?.times ?? 0, last_cooked: c?.last ?? null,
-      ...(r.excluded && { excluded: true }), ...(r.favourite && { favourite: true }), comments: r.remarks.map((v) => ({ by: h.names.get(v.userId), comment: v.comment })),
+      ...(r.excluded && { excluded: true }), ...(r.unfit && { not_eaten: r.unfit }), ...(r.favourite && { favourite: true }), comments: r.remarks.map((v) => ({ by: h.names.get(v.userId), comment: v.comment })),
     };
   };
   const whole = (r: Recipe, h: Home) => ({
@@ -88,11 +89,11 @@ export function mcpTools(kitchen: Kitchen, now: () => string, fetchPage?: Get): 
     {
       name: "search_recipes",
       description: "The recipes that fit every word (title and ingredients) and tag, longest since cooked first. Leave everything out for all of them.",
-      inputSchema: { type: "object", properties: { query: { type: "string" }, tags: { type: "array", items: { type: "string" } }, include_excluded: { type: "boolean", description: "Also those the household has left out of its suggestions" }, favourites: { type: "boolean", description: "Only the household's favourites" }, limit: { type: "integer", minimum: 1, maximum: 200, description: "Default 50" } } },
+      inputSchema: { type: "object", properties: { query: { type: "string" }, tags: { type: "array", items: { type: "string" } }, include_excluded: { type: "boolean", description: "Also those the household has left out of its suggestions, and those with something in them that it does not eat (not_eaten says what). Never plan one with not_eaten unless the user asks for that very dish" }, favourites: { type: "boolean", description: "Only the household's favourites" }, limit: { type: "integer", minimum: 1, maximum: 200, description: "Default 50" } } },
       run(user, a) {
         const h = home(user);
         const tags = Array.isArray(a.tags) ? a.tags.map((t) => { const tag = parseTag(String(t)); if (!tag) throw bad(`not a tag: ${String(t)}`); return tag; }) : [];
-        const hits = byLongestSince(filterRecipes(h.recipes, typeof a.query === "string" ? a.query : "", tags, null, a.favourites === true), h.meals, now()).filter((r) => a.include_excluded === true || !r.excluded);
+        const hits = byLongestSince(filterRecipes(h.recipes, typeof a.query === "string" ? a.query : "", tags, null, a.favourites === true), h.meals, now()).filter((r) => a.include_excluded === true || !isOut(r));
         return { found: hits.length, recipes: hits.slice(0, Math.min(200, Math.max(1, Number(a.limit) || 50))).map((r) => brief(r, h)) };
       },
     },

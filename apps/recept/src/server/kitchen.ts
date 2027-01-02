@@ -7,6 +7,7 @@ import { sharedIn, steersIn, storedTags } from "../shared/tags";
 import { withDefaults } from "../shared/staples";
 import { addDays } from "../shared/week";
 import type { Course, DayNote, Meal, Member, NoteKind, Prefs, Recipe, RecipeInput, Rights, Swapped } from "../shared/api";
+import { unfitFor } from "../shared/diet";
 import type { Db } from "./db";
 import { dayNotes, excludedRecipes, favouriteRecipes, households, householdTags, meals, members, periods, pictures, recipes, reviews, users } from "./db/schema";
 import { ApiError } from "./http";
@@ -119,16 +120,16 @@ export function createKitchen(db: Db) {
   const excludedOf = (hid: number) => new Set(db.select().from(excludedRecipes).where(eq(excludedRecipes.householdId, hid)).all().map((x) => x.recipeId));
   const favouritesOf = (hid: number) => new Set(db.select().from(favouriteRecipes).where(eq(favouriteRecipes.householdId, hid)).all().map((x) => x.recipeId));
   function list(hid: number): Recipe[] {
-    const rows = db.select().from(recipes).orderBy(recipes.id).all(), own = tagsOf(hid), excluded = excludedOf(hid), liked = favouritesOf(hid);
+    const rows = db.select().from(recipes).orderBy(recipes.id).all(), own = tagsOf(hid), excluded = excludedOf(hid), liked = favouritesOf(hid), { avoid } = prefsOf(hid);
     const pics = new Map(db.select({ id: pictures.recipeId, at: pictures.updatedAt }).from(pictures).all().map((p) => [p.id, p.at]));
     const said = new Map<number, Recipe["remarks"]>();
     for (const v of db.select().from(reviews).where(inArray(reviews.userId, membersOf(hid).map((m) => m.id))).orderBy(reviews.userId).all())
       if (v.comment) said.set(v.recipeId, [...(said.get(v.recipeId) ?? []), { userId: v.userId, comment: v.comment }]);
     return rows.map((r) => {
-      const steers = own.get(r.id);
+      const steers = own.get(r.id), tags = steers ? [...sharedIn(r.tags), ...steers] : r.tags;
       return {
-        id: r.id, mine: r.householdId === hid, title: r.title, minutes: r.minutes, difficulty: r.difficulty, servings: r.servings, tags: steers ? [...sharedIn(r.tags), ...steers] : r.tags, ingredients: r.ingredients, steps: r.steps, source: r.source, sourceUrl: r.sourceUrl,
-        picture: pics.get(r.id) ?? null, excluded: excluded.has(r.id), favourite: liked.has(r.id), remarks: said.get(r.id) ?? [], createdAt: r.createdAt,
+        id: r.id, mine: r.householdId === hid, title: r.title, minutes: r.minutes, difficulty: r.difficulty, servings: r.servings, tags, ingredients: r.ingredients, steps: r.steps, source: r.source, sourceUrl: r.sourceUrl,
+        picture: pics.get(r.id) ?? null, excluded: excluded.has(r.id), unfit: unfitFor({ title: r.title, tags, ingredients: r.ingredients }, avoid), favourite: liked.has(r.id), remarks: said.get(r.id) ?? [], createdAt: r.createdAt,
       };
     });
   }

@@ -1,4 +1,4 @@
-import type { DayNote, Meal, Span } from "./api";
+import type { DayNote, Meal, Shopping, Span } from "./api";
 import { addDays, daysBetween, mondayOf } from "./week";
 
 /*
@@ -48,3 +48,21 @@ export const waiting = (meals: Meal[], s: Span, today: string): Take[] => within
 /** What is on a list already, to be put back when that list was thrown away. */
 export const sentParts = (meals: Meal[], s: Span, today: string): Take[] => within(meals, s, today)
   .map((meal) => ({ meal, keeps: meal.sent, fresh: meal.freshSent })).filter((t) => t.keeps || t.fresh);
+
+/** The next day they shop, today included. */
+export function nextShop({ from, every }: Shopping, today: string): string {
+  const step = every * 7, gone = daysBetween(from, today);
+  return gone <= 0 ? addDays(from, -Math.floor(-gone / step) * step) : addDays(from, Math.ceil(gone / step) * step);
+}
+/** How long before a shop it is time to plan. */
+export const PLAN_AHEAD = 2;
+/** Fewer dishes a week than this, and the days that are shopped for are not planned yet. */
+const FEW = 2;
+/** The shop that is to be planned for today, when its days have next to nothing on them. */
+export function toPlanFor(shopping: Shopping | null, meals: Meal[], notes: DayNote[], today: string): string | null {
+  if (!shopping) return null;
+  const shop = nextShop(shopping, addDays(today, 1)), end = addDays(shop, shopping.every * 7);
+  if (daysBetween(today, shop) !== PLAN_AHEAD) return null;
+  const has = new Set([...meals, ...notes].map((x) => x.date).filter((d) => d > shop && d <= end));
+  return has.size < FEW * shopping.every ? shop : null;
+}

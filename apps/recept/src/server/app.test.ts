@@ -620,6 +620,23 @@ describe("weeks and shopping", () => {
       expect((await bo.call("PUT", `/meals/${late}/thawed`, { done: false })).status).toBe(404);
       expect(await evening("2027-01-04T18:00:00Z")).toEqual([]);
     });
+    it("says when it is time to plan, two days before they shop, unless something is planned", async () => {
+      expect((await anna.call("PUT", "/habits", { shopping: { from: "2027-02-06", every: 2 } })).status).toBe(200);
+      expect((await anna.state()).prefs).toMatchObject({ shopping: { from: "2027-02-06", every: 2 }, weeks: 2 });
+      expect(await evening("2027-02-03T18:00:00Z")).toEqual([]);
+      expect(await evening("2027-02-04T18:00:00Z")).toEqual([[anna.id, "Dags att planera nästa matsedel"]]);
+      expect(await evening("2027-02-04T18:01:00Z")).toHaveLength(1);
+      for (const wrong of [{ from: "2027-02-06", every: 5 }, { from: "lördag", every: 1 }]) expect((await anna.call("PUT", "/habits", { shopping: wrong })).status).toBe(400);
+    });
+    it("keeps what a household doesn't eat to itself", async () => {
+      const id = await add(anna, { title: "Laxpasta" }), unfit = async (p: Person) => (await p.state()).recipes.find((r) => r.id === id)!.unfit;
+      await anna.call("PUT", "/habits", { avoid: ["fish", "Svamp", "svamp"], lactoseFree: true });
+      expect((await anna.state()).prefs).toMatchObject({ avoid: ["fish", "svamp"], lactoseFree: true });
+      expect([await unfit(anna), await unfit(bo)]).toEqual(["fish", null]);
+      await anna.call("PUT", "/habits", { lactoseFree: false });
+      expect((await anna.state()).prefs).toMatchObject({ avoid: ["fish", "svamp"], lactoseFree: false });
+      expect((await anna.call("PUT", "/habits", { avoid: ["a"] })).status).toBe(400);
+    });
     it("says nothing about what is bought fresh", async () => {
       await anna.call("PUT", "/prefs", { people: 2, lunches: true, frozen: { mince: false } });
       expect(await evening("2027-01-04T18:00:00Z")).toEqual([]);

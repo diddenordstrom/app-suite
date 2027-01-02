@@ -1,4 +1,6 @@
 import { type Course, COURSES, type DayNote, type Meal, type Prefs, type Recipe } from "./api";
+import { isOut } from "./diet";
+import { toThaw } from "./keeping";
 import { alike, hurry, waste } from "./mix";
 import { cooked, REST_DAYS } from "./recipes";
 import { FIRST_PREFS } from "./staples";
@@ -47,11 +49,15 @@ const MAX_ALIKE = 3;
 /** How much of what a dish would leave by itself is forgiven it. Tried on a real cookbook: at 0 dishes with cream were halved, at 1 most of the waste was still there. */
 const ALONE = 0.8;
 
+/** Longer than most have after work. */
+const LONG_EVENING = 60;
+const isLong = (r: Recipe) => r.minutes !== null && r.minutes > LONG_EVENING;
+
 export interface Wish { day: string; /** After the first of the weeks that are planned. */ late: boolean; theme?: string }
 /** A dish that was just had weighs more than one that doesn't suit the day, so that in time the whole cookbook gets its turn. After this many days it weighs the least. */
 const LONG_AGO = 180;
 /** Suggested for a planned day at all. A nödrätt that is everyday food too is dinner like any other. */
-const isDinner = (r: Recipe) => !r.excluded && !isSide(r) && (!r.tags.includes(EASY) || r.tags.includes(EVERYDAY));
+const isDinner = (r: Recipe) => !isOut(r) && !isSide(r) && (!r.tags.includes(EASY) || r.tags.includes(EVERYDAY));
 /**
  * Dishes for a day, the best first: rested for two weeks, then the theme, then what keeps, then what suits the day, with
  * nothing advanced on a weekday, and nothing like the other dishes that week. Two things in common weigh as much as a dish
@@ -76,8 +82,8 @@ export function ideasFor(recipes: Recipe[], meals: Meal[], today: string, { day,
   };
   const place = (r: Recipe) => {
     const tags = shownTags(r), fresh = tags.includes(FRESH);
-    const well = sunday ? tags.includes(BATCH) : treat ? tags.includes(WEEKEND) : r.difficulty === "easy" || WEEKDAY.some((t) => tags.includes(t));
-    return (recent.has(r.id) ? 16 : 0) + (theme && !tags.includes(theme) ? 8 : 0) + (late && fresh ? 4 : 0) + (well ? 0 : 2) + (r.difficulty === "hard" && !sunday && !treat ? 2 : 0) - (!late && fresh && weekday(day) > 0 && weekday(day) < 4 ? 1 : 0)
+    const well = sunday ? tags.includes(BATCH) : treat ? tags.includes(WEEKEND) : !isLong(r) && ((r.difficulty === "easy" && r.minutes !== null) || WEEKDAY.some((t) => tags.includes(t)));
+    return (recent.has(r.id) ? 16 : 0) + (theme && !tags.includes(theme) ? 8 : 0) + (late && fresh ? 4 : 0) + (well ? 0 : 2) + ((r.difficulty === "hard" || isLong(r)) && !sunday && !treat ? 2 : 0) - (!late && fresh && weekday(day) > 0 && weekday(day) < 4 ? 1 : 0)
       + Math.min(MAX_ALIKE, alike(r, day, near, byId, theme)) + turn(r) + spill(r) / 2;
   };
   return recipes.filter((r) => isDinner(r) && !planned.has(r.id) && (sunday || treat || !r.tags.includes(WEEKEND)))
@@ -140,7 +146,7 @@ export function easyDishes(recipes: Recipe[], meals: Meal[], today: string): Rec
   for (const m of meals) if (m.date <= today && m.date > (last.get(m.recipeId) ?? "")) last.set(m.recipeId, m.date);
   const planned = new Set(meals.filter((m) => m.date >= today).map((m) => m.recipeId));
   const tier = (r: Recipe) => (r.tags.includes(EASY) ? 0 : r.difficulty === "easy" ? 1 : shownTags(r).includes(QUICK) ? 2 : 3);
-  return recipes.filter((r) => tier(r) < 3 && !r.excluded && !isSide(r) && !planned.has(r.id))
+  return recipes.filter((r) => tier(r) < 3 && !isOut(r) && !isSide(r) && !planned.has(r.id))
     .sort((a, b) => tier(a) - tier(b) || (last.get(a.id) ?? "").localeCompare(last.get(b.id) ?? "") || a.id - b.id);
 }
 
@@ -174,4 +180,19 @@ export function nextFree(meals: Meal[], notes: DayNote[], today: string): string
   let day = addDays(today, 1);
   while (meals.some((m) => m.date === day) || notes.some((n) => n.date === day)) day = addDays(day, 1);
   return day;
+}
+
+/**
+ * When tonight's dinner isn't made. What keeps waits for the next empty day. What is thawed or fresh is for tomorrow, and it is
+ * tomorrow's dinner that waits instead. The moves in the order they are to be made.
+ */
+export function putOff(state: { meals: Meal[]; notes: DayNote[]; recipes: Recipe[]; prefs: Prefs }, today: string): { meal: Meal; recipe: Recipe; to: string }[] {
+  const { meals, notes, recipes, prefs } = state, evening = (day: string) => served(day, meals, recipes).filter(isEvening);
+  const tonight = evening(today), free = nextFree(meals, notes, today), to = (day: string) => (x: { meal: Meal; recipe: Recipe }) => ({ ...x, to: day });
+  const hurries = tonight.some((x) => x.meal.thawed || toThaw(x.meal, x.recipe, prefs.frozen).length > 0 || hurry(x.recipe, prefs.frozen) < 2);
+  let next = addDays(today, 1);
+  while (next < free && !evening(next).length) next = addDays(next, 1);
+  // Not further than what is thawed can wait, and no better than the empty day when that is as near.
+  if (!hurries || next >= free || daysBetween(today, free) <= 1 || daysBetween(today, next) > 2) return tonight.map(to(free));
+  return [...evening(next).map(to(free)), ...tonight.map(to(next))];
 }

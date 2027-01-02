@@ -63,6 +63,8 @@ export interface Recipe extends RecipeInput {
   picture: number | null;
   /** The household doesn't want it among its suggestions. */
   excluded: boolean;
+  /** What is in it that the household doesn't eat; null = nothing that is known. */
+  unfit: string | null;
   /** The household's heart: one a week is planned. Never together with `excluded`. */
   favourite: boolean;
   remarks: Remark[];
@@ -106,7 +108,9 @@ export type ColdGroup = (typeof COLD_GROUPS)[number];
 /** What a home has without thinking of it. `easy`: for the evenings nothing is planned, and bought only when it is out. */
 export interface Staple { name: string; easy: boolean; out: boolean }
 export const MAX_STAPLES = 60;
-export interface Prefs { people: number; /** Dinner from Sunday to Thursday is made for lunch the day after too. */ lunches: boolean; staples: Staple[]; /** Bought frozen when the recipe doesn't say. */ frozen: Record<ColdGroup, boolean>; /** How many were planned at once the last time: 1 to 4. */ weeks: number; /** Suggest dishes that use up what others open. */ lessWaste: boolean; /** Somebody has closed the note on how the app works. */ introDone?: boolean }
+export interface Prefs { people: number; /** Dinner from Sunday to Thursday is made for lunch the day after too. */ lunches: boolean; staples: Staple[]; /** Bought frozen when the recipe doesn't say. */ frozen: Record<ColdGroup, boolean>; /** How many were planned at once the last time: 1 to 4. */ weeks: number; /** Suggest dishes that use up what others open. */ lessWaste: boolean; /** Somebody has closed the note on how the app works. */ introDone?: boolean; /** What they don't eat: groups from shared/diet.ts, and words of their own. */ avoid: string[]; /** Milk, cream and the like are bought without lactose. */ lactoseFree: boolean; /** When they usually shop; null = not said. */ shopping: Shopping | null }
+/** A day they shop, and for how many weeks at a time; the other days follow from it. */
+export interface Shopping { from: string; every: number }
 export const MAX_PEOPLE = 12;
 
 /** Days to shop for, both ends with. */

@@ -9,7 +9,9 @@ import { Back, Heading, IconAction, inkButton, Page, textButton, Title, tray, tr
 import { HowItWorks } from "../components/Intro";
 import { t } from "../i18n";
 import { IcaPart } from "../components/IcaPart";
-import { act, problem, signOut, useStore } from "../store";
+import { DietPart, ShoppingPart } from "../components/HabitsPart";
+import * as patch from "../patches";
+import { act, problem, quick, signOut, useStore } from "../store";
 import { cn, Dialog, DialogActions, ErrorText, SegmentedControl, SuiteLink, ThemeField } from "../ui";
 
 const Section = ({ id, title, children }: { id?: string; title: string; children: ReactNode }) => <section id={id} className="scroll-mt-4 pb-7"><Heading>{title}</Heading><div className="mt-2">{children}</div></section>;
@@ -29,6 +31,7 @@ export function SettingsPage({ state }: { state: State }) {
   const takeOut = (m: Member) => { setAsking(null); attempt(act(removeMember(m.id)).then(getInvite).then(setInvite)); };
   const changeLink = () => { setAsking(null); attempt(act(newInvite()).then((u) => { setInvite(u); setCopied(false); })); };
   const { people, lunches, frozen, lessWaste } = state.prefs;
+  const set = (p: Partial<Parameters<typeof savePrefs>[0]>) => { const all = { people, lunches, ...p }, { frozen: cold, ...rest } = all; void quick(() => savePrefs(all), patch.prefs({ ...rest, ...(cold && { frozen: { ...frozen, ...cold } }) })); };
   // To the part that was asked for, again when what comes from the server has pushed it down.
   const { hash } = useLocation(), loaded = `${invite !== null}${mcp !== null}`;
   useEffect(() => { if (hash) requestAnimationFrame(() => document.getElementById(hash.slice(1))?.scrollIntoView()); }, [hash, loaded]);
@@ -63,19 +66,21 @@ export function SettingsPage({ state }: { state: State }) {
       <Section id="middagarna" title={t("prefs.title")}>
         <div className="flex items-center">
           <span className="mr-auto">{t("prefs.people")}</span>
-          <IconAction label={t("prefs.fewer")} disabled={people <= 1} onClick={() => attempt(act(savePrefs({ people: people - 1, lunches })))}><MinusIcon /></IconAction>
+          <IconAction label={t("prefs.fewer")} disabled={people <= 1} onClick={() => set({ people: people - 1 })}><MinusIcon /></IconAction>
           <span role="status" className="min-w-8 text-center font-semibold tabular-nums">{people}</span>
-          <IconAction label={t("prefs.more")} disabled={people >= MAX_PEOPLE} onClick={() => attempt(act(savePrefs({ people: people + 1, lunches })))} className="-mr-3"><PlusIcon /></IconAction>
+          <IconAction label={t("prefs.more")} disabled={people >= MAX_PEOPLE} onClick={() => set({ people: people + 1 })} className="-mr-3"><PlusIcon /></IconAction>
         </div>
-        <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4"><span>{t("prefs.lunches")}</span><input type="checkbox" checked={lunches} onChange={(e) => attempt(act(savePrefs({ people, lunches: e.target.checked })))} className="size-6 shrink-0 accent-foreground" /></label>
-        <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4 py-1.5"><span>{t("prefs.lessWaste")}<span className="block text-[0.95rem] text-muted-foreground text-pretty">{t("prefs.lessWasteText")}</span></span><input type="checkbox" checked={lessWaste} onChange={(e) => attempt(act(savePrefs({ people, lunches, lessWaste: e.target.checked })))} className="size-6 shrink-0 accent-foreground" /></label>
+        <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4"><span>{t("prefs.lunches")}</span><input type="checkbox" checked={lunches} onChange={(e) => set({ lunches: e.target.checked })} className="size-6 shrink-0 accent-foreground" /></label>
+        <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4 py-1.5"><span>{t("prefs.lessWaste")}<span className="block text-[0.95rem] text-muted-foreground text-pretty">{t("prefs.lessWasteText")}</span></span><input type="checkbox" checked={lessWaste} onChange={(e) => set({ lessWaste: e.target.checked })} className="size-6 shrink-0 accent-foreground" /></label>
       </Section>
+      <Section id="kost" title={t("diet.title")}><DietPart state={state} /></Section>
+      <Section id="inkop" title={t("rhythm.title")}><ShoppingPart state={state} /></Section>
       <Section title={t("cold.title")}>
         <p className="mb-2 text-muted-foreground text-pretty">{t("cold.text")}</p>
         {COLD_GROUPS.map((g) => (
           <div key={g} role="group" aria-label={t(`cold.${g}`)} className="flex min-h-14 items-center justify-between gap-4 border-t border-border">
             <span className="font-semibold">{t(`cold.${g}`)}</span>
-            <span className={cn(tray, "w-44 shrink-0")}>{[true, false].map((on) => <button key={String(on)} type="button" aria-pressed={frozen[g] === on} className={trayPiece(frozen[g] === on)} onClick={() => attempt(act(savePrefs({ people, lunches, frozen: { [g]: on } })))}>{t(on ? "cold.frozen" : "cold.fresh")}</button>)}</span>
+            <span className={cn(tray, "w-44 shrink-0")}>{[true, false].map((on) => <button key={String(on)} type="button" aria-pressed={frozen[g] === on} className={trayPiece(frozen[g] === on)} onClick={() => set({ frozen: { [g]: on } })}>{t(on ? "cold.frozen" : "cold.fresh")}</button>)}</span>
           </div>
         ))}
       </Section>

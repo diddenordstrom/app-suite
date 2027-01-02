@@ -10,6 +10,8 @@ const BEFORE = /^(?:ev\.?|eventuellt|gärna|ca|några droppar|lite|port(?:ioner)
 const SIZES = /^(?:små|mellan|mellanstora|stora)$/;
 /** Grated on the packet too, so that is what one looks for. */
 const KEEPS_WORD = /^riven (?:mozzarella|ost|pizzaost)/;
+/** Says how a thing is and not what: "rökt eller kokt skinka" is ham, and the first way of it. */
+const HOW_ONLY = /^(?:färsk|fryst|rökt|kokt|torkad|röd|svart|grön|gul|vit|ljus|mörk|stark|mild)[at]?$/;
 /** One name for the same thing, where a recipe has a plural or a part of it. */
 const SAME: [RegExp, string][] = [
   [/^vitlöksklyft(?:a|or)$/, "vitlök"], [/^(?:finrivet )?citron(?:skal|saft|juice)$/, "citron"], [/^lime(?:skal|saft|juice)$/, "lime"], [/^ägg(?:ula|ulor|vita|vitor)$/, "ägg"],
@@ -25,7 +27,8 @@ function strip(name: string): string {
 export function buyName(written: string): string {
   const [first = "", ...others] = shopName(written).split(/ eller | alt /);
   // "malen eller finstött kryddpeppar": the first is no thing of its own.
-  let name = (others.length && (strip(`${first} `) === "" || SIZES.test(first)) ? others.at(-1)! : first).replace(/ från arla®?$/, "").replace(/®/g, "").trim();
+  const second = (others[0] ?? "").split(" ");
+  let name = (HOW_ONLY.test(first) && second.length > 1 ? `${first} ${second.slice(1).join(" ")}` : others.length && (strip(`${first} `) === "" || SIZES.test(first)) ? others.at(-1)! : first).replace(/ från arla®?$/, "").replace(/®/g, "").trim();
   name = strip(name);
   return SAME.find(([is]) => is.test(name))?.[1] ?? name;
 }
@@ -82,3 +85,19 @@ export const isJar = (name: string, unit: string): boolean => unit === "dl" && !
 const SPICE = /\btorkad(?:e|t)? |krydd(?:a|or|blandning|mix|peppar)(?![a-zåäö])|^oregano$|kummin|^curry$|gurkmeja|^kanel|kardemumma|muskot|nejlika|peppar(?:korn)?$|cayenne|lagerblad|(?:fänkåls|koriander|senaps)frön?$|flakes|garam masala|(?:paprika|chili|lök|vitlöks|ingefärs)pulver|vaniljsocker|bikarbonat|bakpulver|maizena|örtsalt/;
 /** A jar in the spice rack: taken to be at home, like a staple, when it is asked for by the spoon. */
 export const isSpice = (name: string, unit: string): boolean => (unit === "" || isPinch(unit) || isSpoon(unit)) && SPICE.test(name);
+
+/** What goes with a dish when the recipe gives no amount: for each serving, or once for the dish. About, so that there is enough. */
+const ABOUT: { is: RegExp; amount: number; unit: string; once?: boolean }[] = [
+  { is: /potatis$/, amount: 250, unit: "g" }, { is: /^(?:pasta|spaghett?i|tagliatelle|penne)$/, amount: 90, unit: "g" },
+  { is: /^(?:couscous|bulgur|matvete|quinoa)$/, amount: 0.75, unit: "dl" }, { is: /nudlar$/, amount: 62, unit: "g" },
+  { is: /(?:hamburger|korv|pita)bröd$/, amount: 1, unit: "" }, { is: /tortilla(?:bröd|s)?$/, amount: 2, unit: "" }, { is: /bröd$|baguett/, amount: 1, unit: "", once: true }, { is: /chips$/, amount: 1, unit: "påse", once: true },
+  { is: /^(?:körsbärs|cocktail)tomater$/, amount: 60, unit: "g" }, { is: /^(?:kvist)?tomat(?:er)?$/, amount: 1, unit: "" }, { is: /^morötter$/, amount: 1, unit: "" }, { is: /^(?:ägg)$/, amount: 1, unit: "" },
+  { is: /^(?:avokado|(?:röd |gul |grön )?paprika)$/, amount: 0.5, unit: "" }, { is: /^(?:gurka|rödlök|gul lök|citron|lime)$/, amount: 0.25, unit: "" },
+  { is: /^(?:krisp|isbergs|roman|huvud)sallad$/, amount: 0.25, unit: "kruka" }, { is: /^(?:rucola|babyspenat|bladspenat)$/, amount: 15, unit: "g" },
+  { is: /^(?:persilja|koriander|basilika|dill|mynta|gräslök)$/, amount: 0.5, unit: "kruka", once: true },
+  { is: /^(?:riven )?(?:parmesan|lagrad ost)$/, amount: 15, unit: "g" }, { is: /^(?:(?:lätt )?crème fraiche|gräddfil|matyoghurt|turkisk yoghurt)$/, amount: 0.25, unit: "dl" },
+];
+export function aboutFor(name: string, servings: number): { amount: number; unit: string } | null {
+  const a = ABOUT.find((x) => x.is.test(name));
+  return a ? { amount: a.once ? a.amount : a.amount * servings, unit: a.unit } : null;
+}

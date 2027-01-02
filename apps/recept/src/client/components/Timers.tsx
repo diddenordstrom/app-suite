@@ -49,7 +49,7 @@ export function TimerBar() {
     <>
       {/* Room for the bar below the page's own end. */}
       <div style={{ height }} aria-hidden="true" />
-      <ul aria-label={t("timer.title")} className="fixed inset-x-0 bottom-0 z-20 bg-foreground pb-[env(safe-area-inset-bottom)] text-background">
+      <ul aria-label={t("timer.title")} className="fixed inset-x-0 bottom-[var(--nav,0px)] z-20 bg-foreground pb-[max(0px,calc(env(safe-area-inset-bottom)-var(--nav,0px)))] text-background">
         {timers.map((x) => {
           const left = (x.end - now) / 1000;
           return (

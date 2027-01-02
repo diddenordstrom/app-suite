@@ -2,10 +2,11 @@ import { useId, useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { DIFFICULTIES, type Recipe, type State } from "@/shared/api";
 import { byLongestSince, cooked, filterRecipes, suggest } from "@/shared/recipes";
+import { isOut } from "@/shared/diet";
 import { DESSERT, isSide, STARTER } from "@/shared/tags";
 import { today } from "@/shared/week";
 import { pictureUrl } from "../api";
-import { recipeMeta } from "../format";
+import { recipeMeta, unfitText, upper } from "../format";
 import { t, tn } from "../i18n";
 import { HeartIcon, SearchIcon } from "./icons";
 import { cn } from "../ui";
@@ -38,11 +39,11 @@ export function Finder({ state, row, choose }: { state: State; row: (r: Recipe, 
   const last = useMemo(() => cooked(state.meals, day), [state.meals, day]);
   const all = byLongestSince(filterRecipes(state.recipes, query, tags, difficulty, hearts), state.meals, day);
   // A day is mostly in need of a dinner, so what goes with one waits behind a button. Who searches has said what they want.
-  const sides = choose && !query ? all.filter((r) => isSide(r) && (showHidden || !r.excluded)).length : 0;
+  const sides = choose && !query ? all.filter((r) => isSide(r) && (showHidden || !isOut(r))).length : 0;
   const withSides = params.has("tillbehor") ? params.get("tillbehor") === "1" : !!choose?.sides;
   const fit = sides && !withSides ? all.filter((r) => !isSide(r)) : all;
-  const hidden = fit.filter((r) => r.excluded).length;
-  const shown = showHidden ? fit : fit.filter((r) => !r.excluded);
+  const hidden = fit.filter((r) => isOut(r)).length;
+  const shown = showHidden ? fit : fit.filter((r) => !isOut(r));
 
   // With tags chosen the user has said what they want, whatever the day.
   const draw = (not: number[]) => (choose ? suggest(shown, state.meals, day, choose.day, not, tags.length > 0 || difficulty !== null || hearts) : undefined);
@@ -57,6 +58,7 @@ export function Finder({ state, row, choose }: { state: State; row: (r: Recipe, 
       <span className="min-w-0 flex-1">
         <span className={dishName}>{r.title}{r.favourite && <><span className="sr-only">, {t("home.favourite")}</span><HeartIcon on className="ml-1.5 inline size-[1.1rem] align-[-0.1rem] text-signature" /></>}</span>
         <span className="mt-0.5 block text-[0.95rem] text-muted-foreground">{recipeMeta(r, last.get(r.id)?.last)}</span>
+        {r.unfit && <span className="block text-[0.95rem] font-semibold">{upper(unfitText(r.unfit))}</span>}
         <TagLine recipe={r} className="mt-0.5" />
       </span>
       {r.picture !== null && <img src={pictureUrl(r.id, r.picture)} alt="" loading="lazy" decoding="async" className="size-20 shrink-0 rounded-md bg-muted object-cover" />}

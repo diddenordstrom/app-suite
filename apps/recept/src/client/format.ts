@@ -1,4 +1,5 @@
 import type { Recipe } from "@/shared/api";
+import { isDiet } from "@/shared/diet";
 import { today } from "@/shared/week";
 import { locale, t } from "./i18n";
 
@@ -21,3 +22,6 @@ export const recipeMeta = (r: Recipe, last: string | undefined): string =>
 
 /** 27/12. */
 export const shortDay = (day: string): string => `${Number(day.slice(8))}/${Number(day.slice(5, 7))}`;
+
+/** "innehåller fisk": why a dish isn't suggested to a household that doesn't eat that. */
+export const unfitText = (what: string): string => t("diet.has", { what: isDiet(what) ? t(`diet.${what}`).toLocaleLowerCase(locale) : what });

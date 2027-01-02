@@ -2,6 +2,7 @@ import { type AuthEnv, dailyDue, parseTime, type Push } from "@homelab/server-ki
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { toThaw } from "../shared/keeping";
+import { toPlanFor } from "../shared/trips";
 import { addDays } from "../shared/week";
 import type { Db } from "./db";
 import { reminders } from "./db/schema";
@@ -21,8 +22,12 @@ export function createReminder(db: Db, kitchen: Kitchen, push: Push, timeZone: s
       if (!due) continue;
       // Asked once an evening: a dish put in later gives no late notification.
       save(userId, { sentOn: date });
-      const hid = kitchen.householdOf(userId), recipes = kitchen.list(hid), { frozen } = kitchen.prefsOf(hid);
-      for (const m of kitchen.mealsOf(hid).filter((x) => x.date === addDays(date, 1) && !x.thawed)) {
+      const hid = kitchen.householdOf(userId), recipes = kitchen.list(hid), { frozen, shopping } = kitchen.prefsOf(hid), meals = kitchen.mealsOf(hid);
+      const shop = toPlanFor(shopping, meals, kitchen.notesOf(hid), date);
+      if (shop) await push.sendTo(userId, (lang) => lang === "en"
+        ? { title: "Time to plan the next menu", body: "You shop the day after tomorrow.", url: "/planera", tag: `plan-${shop}` }
+        : { title: "Dags att planera nästa matsedel", body: "I övermorgon brukar ni handla.", url: "/planera", tag: `plan-${shop}` });
+      for (const m of meals.filter((x) => x.date === addDays(date, 1) && !x.thawed)) {
         const dish = recipes.find((x) => x.id === m.recipeId), things = toThaw(m, dish, frozen);
         if (!dish || !things.length) continue;
         await push.sendTo(userId, (lang) => lang === "en"

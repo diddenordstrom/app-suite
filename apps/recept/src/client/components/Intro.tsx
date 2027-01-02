@@ -14,6 +14,7 @@ export const isNew = (s: State): boolean => !s.rights.guest && !s.prefs.introDon
 export function HowItWorks({ state }: { state: State }) {
   const parts = [
     { name: t("intro.plan"), text: t("intro.planText"), to: "/planera", go: t("intro.planGo") },
+    { name: t("diet.title"), text: t("intro.dietText"), to: "/installningar#kost", go: t("intro.dietGo") },
     { name: t("intro.shop"), text: t(state.ica === "off" ? "intro.shopText" : "intro.shopIca"), ...(state.ica === "possible" && { to: "/installningar#ica", go: t("intro.icaGo") }) },
     { name: t("intro.remind"), text: t("intro.remindText"), to: "/installningar#frysen", go: t("intro.remindGo") },
   ];
