@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { type Ingredient, MAX_COMMENT, MAX_SERVINGS, type Recipe, type State, type Swapped } from "@/shared/api";
+import { type Nutrition, nutritionOf, roundKcal } from "@/shared/nutrition";
 import { canEdit, cooked } from "@/shared/recipes";
 import { withSteps } from "@/shared/steps";
 import { amountOf, swapOf, used, wordsFor } from "@/shared/swaps";
@@ -119,12 +120,17 @@ function Shown({ recipe: r, state }: { recipe: Recipe; state: State }) {
       {done.length > 0 && <li><button type="button" className={textButton} onClick={() => tick([])}>{t("recipe.startOver")}</button></li>}
     </ol>
   ) : <p className="py-4 font-display text-xl">{t("recipe.noSteps")}</p>;
+  /** For one serving, so it stays the same for however many it is made. */
+  const nutrition = nutritionOf(r.ingredients.map((i) => used(i, now)), r.servings);
   const amountsFor = r.ingredients.length > 0 && (
+    <>
     <div className="mt-2 flex items-center">
       <span role="status" className="mr-auto text-[1.06rem] font-bold">{tn("recipe.portions", servings)}</span>
       <IconAction label={t("recipe.fewer")} disabled={servings <= 1} onClick={() => setServings(servings - step)} className="mr-2 rounded-md border border-foreground"><MinusIcon /></IconAction>
       <IconAction label={t("recipe.more")} disabled={servings >= MAX_SERVINGS} onClick={() => setServings(Math.min(MAX_SERVINGS, servings + (servings % 2 === 0 ? 2 : 1)))} className="rounded-md border border-foreground"><PlusIcon /></IconAction>
     </div>
+    {nutrition && <NutritionPart of={nutrition} />}
+    </>
   );
 
   return (
@@ -172,6 +178,18 @@ function Shown({ recipe: r, state }: { recipe: Recipe; state: State }) {
       </div>
       {pickFor && <AddPart recipe={r} day={pickFor} servings={servings} swapped={loosely} />}
     </Page>
+  );
+}
+
+/** About what one serving gives, and what it was counted with: no goal, and nothing to fill in. */
+function NutritionPart({ of: n }: { of: Nutrition }) {
+  const g = (x: number) => Math.round(x);
+  const notes = [n.assumed.length > 0 && t("nutrition.assumed", { what: n.assumed.map((a) => `${a.grams} g ${a.name}`).join(", ") }), n.missing.length > 0 && t("nutrition.missing", { what: n.missing.join(", ") })].filter(Boolean);
+  return (
+    <div className="mt-2 mb-3 text-[0.95rem] leading-snug">
+      <p><span className="font-semibold">{t("nutrition.main", { kcal: roundKcal(n.kcal), protein: g(n.protein) })}</span>, {t("nutrition.rest", { carbs: g(n.carbs), fat: g(n.fat) })}</p>
+      {notes.length > 0 && <p className="text-muted-foreground">{notes.join(" ")}</p>}
+    </div>
   );
 }
 

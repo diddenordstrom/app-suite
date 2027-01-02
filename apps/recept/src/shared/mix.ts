@@ -49,7 +49,7 @@ export function hurry(r: Recipe, frozen: Prefs["frozen"]): 0 | 1 | 2 {
 /** What goes off once it is opened, in the usual sizes of a Swedish shop. */
 const OPENED: { is: RegExp; unit: string; sizes: number[] }[] = [
   { is: /^(?:visp|matlagnings)?grädde$/, unit: "dl", sizes: [2.5, 3, 5] },
-  { is: /^crème fraiche$/, unit: "dl", sizes: [2, 5] },
+  { is: /^(?:lätt )?crème fraiche$/, unit: "dl", sizes: [2, 5] },
   { is: /^gräddfil$/, unit: "dl", sizes: [3, 5] },
   { is: /^kokosmjölk$/, unit: "dl", sizes: [4] },
   { is: /^(?:naturell )?färskost$/, unit: "g", sizes: [200] },

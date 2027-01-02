@@ -1,6 +1,6 @@
 ---
 title: Recept, a shared cookbook without an algorithm
-summary: What households share and what is each one's own, how the menu goes by weeks and shopping by days, how categories and tags differ, how favourites and the turn of each dish work, how the dishes of a week go together (variety, what keeps shortest first, less waste), how things are thawed in time, what a new household meets, why suggestions are only a sorted list, why a planned day counts as cooked, how recipes come in (links, Claude over MCP), how measures add up in the shopping list, why the household's link lets anyone in without an account, how something else can be used for an ingredient, and how the week's shopping reaches Kvitt
+summary: What households share and what is each one's own, how the menu goes by weeks and shopping by days, how categories and tags differ, how favourites and the turn of each dish work, how the dishes of a week go together (variety, what keeps shortest first, less waste), how things are thawed in time, what a new household meets, why suggestions are only a sorted list, why a planned day counts as cooked, how recipes come in (links, Claude over MCP), how measures add up in the shopping list, why the household's link lets anyone in without an account, how something else can be used for an ingredient, how calories and protein are estimated without AI, and how the week's shopping reaches Kvitt
 type: decision
 status: accepted
 updated: 2027-01-02
@@ -106,6 +106,19 @@ A sheet of gelatine or three spoons of setting sugar: it depends on what is at h
 - **Of a thing that several dishes need, only that dish's part goes.** The offer says which dish it is for.
 - **A list that was sent doesn't change**, as with servings. The recipe says so for a dish that is still to come.
 - What is taken out of the freezer goes by what is really used. The plan's suggestions go by the recipe.
+
+## What is in a serving
+
+Under the servings a recipe says about how much one of them gives: kcal, protein, carbohydrates and fat. It is for getting an idea of it, protein above all, without writing anything down in another app.
+
+- **Added up from the ingredients each time it is shown** (`shared/nutrition.ts`), from a table in the code (`shared/foods.ts`). Most of its values are from the Swedish Food Agency's food database, and the rest are usual ones from packets. So it needs no AI, no key and no filling in, and is right as soon as a recipe is changed or comes from a link.
+- **Passed over: Claude estimating each recipe and saving the numbers.** It would do as well, but a recipe written in by hand or from a link would have none until somebody asked, and a changed one would have the wrong ones.
+- **What is served beside without an amount is counted with a usual helping**, as half of the food is often there ("potatis eller ris"), and the recipe says so. Of "a eller b" it is the first.
+- **Something that isn't in the table is named as missing.** When it is a large part of the dish, or nobody can tell how much it is, there is no number at all.
+- **Of the oil for deep frying, 12 g a person is counted**; the rest stays in the pot. Recipe sites often count all of it.
+- **About, and no more than that.** How big a helping is, and the fat and the brine that are left behind, nobody knows. Against five recipes whose site gives its own numbers, three were within 11 percent. The other two differ by how frying oil and the bones in a chicken are counted.
+- **The week's menu says the average for a serving**, kcal and protein, in one line under its title. Each dish counts by how many servings are made, as a dish that is lunch too is eaten twice; starters, desserts and breakfast don't count. Passed over: a hint when a week has little protein, with something to change to. The number is enough, and everyone can see for themselves.
+- No goals, no warnings, no colours and no log of what was eaten.
 
 ## The freezer
 
