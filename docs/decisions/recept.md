@@ -117,7 +117,8 @@ Under the servings a recipe says about how much one of them gives: kcal, protein
 - **Something that isn't in the table is named as missing.** When it is a large part of the dish, or nobody can tell how much it is, there is no number at all.
 - **Of the oil for deep frying, 12 g a person is counted**; the rest stays in the pot. Recipe sites often count all of it.
 - **About, and no more than that.** How big a helping is, and the fat and the brine that are left behind, nobody knows. Against five recipes whose site gives its own numbers, three were within 11 percent. The other two differ by how frying oil and the bones in a chicken are counted.
-- No goals, no colours and no log of what was eaten.
+- **The week's menu says the average for a serving**, kcal and protein, in one line under its title. Each dish counts by how many servings are made, as a dish that is lunch too is eaten twice; starters, desserts and breakfast don't count. Passed over: a hint when a week has little protein, with something to change to. The number is enough, and everyone can see for themselves.
+- No goals, no warnings, no colours and no log of what was eaten.
 
 ## The freezer
 

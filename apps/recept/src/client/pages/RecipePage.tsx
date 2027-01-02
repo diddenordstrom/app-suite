@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { type Ingredient, MAX_COMMENT, MAX_SERVINGS, type Recipe, type State, type Swapped } from "@/shared/api";
-import { type Nutrition, nutritionOf } from "@/shared/nutrition";
+import { type Nutrition, nutritionOf, roundKcal } from "@/shared/nutrition";
 import { canEdit, cooked } from "@/shared/recipes";
 import { withSteps } from "@/shared/steps";
 import { amountOf, swapOf, used, wordsFor } from "@/shared/swaps";
@@ -187,7 +187,7 @@ function NutritionPart({ of: n }: { of: Nutrition }) {
   const notes = [n.assumed.length > 0 && t("nutrition.assumed", { what: n.assumed.map((a) => `${a.grams} g ${a.name}`).join(", ") }), n.missing.length > 0 && t("nutrition.missing", { what: n.missing.join(", ") })].filter(Boolean);
   return (
     <div className="mt-2 mb-3 text-[0.95rem] leading-snug">
-      <p><span className="font-semibold">{t("nutrition.main", { kcal: Math.round(n.kcal / 10) * 10, protein: g(n.protein) })}</span>, {t("nutrition.rest", { carbs: g(n.carbs), fat: g(n.fat) })}</p>
+      <p><span className="font-semibold">{t("nutrition.main", { kcal: roundKcal(n.kcal), protein: g(n.protein) })}</span>, {t("nutrition.rest", { carbs: g(n.carbs), fat: g(n.fat) })}</p>
       {notes.length > 0 && <p className="text-muted-foreground">{notes.join(" ")}</p>}
     </div>
   );

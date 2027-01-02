@@ -1,7 +1,9 @@
 import { shopName, toBase } from "./amounts";
-import type { Ingredient } from "./api";
+import type { Ingredient, Meal, Recipe } from "./api";
 import { contentsOf, type Food } from "./foods";
 import { buyName, buyUnit, fromSpoons, isPinch, packOf, packs } from "./packs";
+import { courseOf } from "./planning";
+import { used } from "./swaps";
 
 /*
  * About what is in one serving, added up from the ingredients each time it is shown: nothing is saved, so it is right
@@ -67,3 +69,19 @@ export function nutritionOf(ingredients: Ingredient[], servings: number): Nutrit
   const [kcal, protein, carbs, fat] = sum as [number, number, number, number];
   return counted ? { kcal, protein, carbs, fat, assumed, missing } : null;
 }
+
+/** What the meals of a week give on average, for each serving that is made. Starters, desserts and breakfast are no dinner or lunch box, and don't count. null with fewer than two dishes: then the dish says it itself. */
+export function averageOf(meals: Meal[], recipes: Recipe[]): { kcal: number; protein: number; counted: number; of: number } | null {
+  let kcal = 0, protein = 0, servings = 0, counted = 0, of = 0;
+  for (const m of meals) {
+    const r = recipes.find((x) => x.id === m.recipeId), course = r && courseOf(m, r);
+    if (!r || (course !== "main" && course !== "lunch")) continue;
+    of++;
+    const n = nutritionOf(r.ingredients.map((i) => used(i, m)), r.servings);
+    if (!n) continue;
+    counted++; servings += m.servings; kcal += n.kcal * m.servings; protein += n.protein * m.servings;
+  }
+  return counted > 1 ? { kcal: kcal / servings, protein: protein / servings, counted, of } : null;
+}
+/** To the nearest ten, as it isn't known better than that. */
+export const roundKcal = (kcal: number): number => Math.round(kcal / 10) * 10;

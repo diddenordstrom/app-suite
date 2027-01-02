@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import type { Meal, State } from "@/shared/api";
 import { toThaw } from "@/shared/keeping";
+import { averageOf, roundKcal } from "@/shared/nutrition";
 import { isTreatDay, served, traded, tradesWith } from "@/shared/planning";
 import { goodsFor } from "@/shared/shopping";
 import { nextStart, plannedWeeks, spanFor, takes, weekNow } from "@/shared/trips";
@@ -49,6 +50,7 @@ export function WeekPage({ state }: { state: State }) {
     try { await act(other ? tradeMeals(id, other.id) : changeMeal(id, { date: day })); } catch (e) { setError(problem(e)); }
     setMoved(null); setSaving(false);
   };
+  const average = averageOf(all.filter((m) => m.date >= start && m.date <= end), state.recipes);
   const { lifted, down } = useLift(list, (day) => day >= now, (id, day) => void drop(id, day));
   /** What letting go would do. */
   const says = (m: Meal, day: string) => { const other = tradesWith(m, day, all, state.recipes); return other ? t("week.trades", { title: other.recipe.title }) : t("week.goesTo", { day: weekdayName(day) }); };
@@ -84,6 +86,7 @@ export function WeekPage({ state }: { state: State }) {
           <IconLink to={`/veckan?v=${addDays(end, 1)}`} label={t("week.next")}><NextIcon /></IconLink>
         </div>
       </header>
+      {average && <p className="-mt-2 mb-4 text-muted-foreground">{t("nutrition.week", { kcal: roundKcal(average.kcal), protein: Math.round(average.protein) })}{average.counted < average.of && ` ${t("nutrition.weekSome", { n: average.counted, of: average.of })}`}</p>}
       <ErrorText>{error}</ErrorText>
       <ol ref={list} className="mb-5 border-t-2 border-foreground">{days.map(row)}</ol>
       <div className="space-y-2.5">

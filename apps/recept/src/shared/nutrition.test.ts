@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { parseIngredient } from "./amounts";
+import type { Meal, Recipe } from "./api";
 import { contentsOf } from "./foods";
-import { nutritionOf } from "./nutrition";
+import { averageOf, nutritionOf } from "./nutrition";
 
 const of = (lines: string[], servings = 1) => nutritionOf(lines.map((l) => parseIngredient(l)!), servings);
 const kcal = (...lines: string[]) => Math.round(of(lines)!.kcal);
@@ -37,6 +38,9 @@ describe("nutrition", () => {
     expect(of(["400 g pasta", "500 g okänd sak"], 4)).toBeNull();
     expect([of([]), of(["ris"]), of(["1 tsk salt"])]).toEqual([null, null, null]);
   });
+  it("knows light crème fraiche from the other", () => {
+    expect([kcal("2 dl crème fraiche"), kcal("2 dl lätt crème fraiche")]).toEqual([624, 276]);
+  });
   it("doesn't take one thing for another that ends the same", () => {
     const protein = (name: string) => contentsOf(name)?.per100[1];
     expect(protein("sparris")).not.toBe(protein("ris"));
@@ -46,5 +50,20 @@ describe("nutrition", () => {
     expect(protein("majsstärkelse")).not.toBe(protein("majs"));
     expect(protein("kokosmjölk")).not.toBe(protein("mjölk"));
     expect([contentsOf("risvinäger"), contentsOf("kycklingfond")]).toEqual([null, null]);
+  });
+});
+
+describe("the average of a week", () => {
+  const recipe = (id: number, lines: string[], tags: string[] = []) => ({ id, servings: 4, tags, ingredients: lines.map((l) => parseIngredient(l)!) }) as unknown as Recipe;
+  const meal = (recipeId: number, servings = 4): Meal => ({ id: recipeId, recipeId, date: "2027-01-04", servings, course: null, sent: false, freshSent: false, thawed: false, swapped: [] });
+  const all = [recipe(1, ["400 g kycklingfilé"]), recipe(2, ["800 g potatis"]), recipe(3, ["4 dl vispgrädde"], ["efterrätt"]), recipe(4, ["500 g okänd sak"])];
+  it("is for each serving that is made, and leaves out desserts", () => {
+    const a = averageOf([meal(1), meal(2), meal(3)], all)!;
+    expect([a.kcal, a.protein].map(Math.round)).toEqual([133, 13]);
+    expect(Math.round(averageOf([meal(1, 12), meal(2, 4)], all)!.protein)).toBe(18);
+  });
+  it("says how many dishes it knows, and nothing for a single one", () => {
+    expect(averageOf([meal(1), meal(2), meal(4)], all)).toMatchObject({ counted: 2, of: 3 });
+    expect([averageOf([meal(1)], all), averageOf([meal(1), meal(4)], all), averageOf([], all)]).toEqual([null, null, null]);
   });
 });
