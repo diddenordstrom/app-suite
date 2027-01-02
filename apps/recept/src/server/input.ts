@@ -1,5 +1,7 @@
 import { foldUnit } from "../shared/amounts";
-import { type Course, COURSES, DIFFICULTIES, type Difficulty, type Ingredient, MAX_COMMENT, MAX_INGREDIENTS, MAX_NAME, MAX_NOTE, MAX_SERVINGS, MAX_STEP, MAX_STEPS, MAX_TAGS, MAX_TITLE, NOTES, type NoteKind, type Or, type RecipeInput, type Span, type Swapped } from "../shared/api";
+import { type Course, COURSES, DIFFICULTIES, type Difficulty, type Ingredient, MAX_COMMENT, MAX_INGREDIENTS, MAX_NAME, MAX_NOTE, MAX_SERVINGS, MAX_STEP, MAX_STEPS, MAX_TAGS, MAX_TITLE, NOTES, type NoteKind, type Or, type RecipeInput, type Shopping, type Span, type Swapped } from "../shared/api";
+import { MAX_AVOIDED } from "../shared/diet";
+import { MAX_WEEKS } from "../shared/trips";
 import { parseTag, sharedIn, STEERS, storedTags } from "../shared/tags";
 import { isDay } from "../shared/week";
 import { bad } from "./http";
@@ -130,3 +132,16 @@ export function followSteps(ingredients: Ingredient[], before: string[], after: 
 }
 
 export const readRemark = (v: unknown): string => readText(v ?? "", "comment", MAX_COMMENT);
+
+/** Groups and words, in small letters and each once. One letter would be in every recipe. */
+export function readAvoid(v: unknown): string[] {
+  const words = readList(v, "avoid", MAX_AVOIDED).map((w) => readText(w, "what you don't eat", 40).toLocaleLowerCase("sv"));
+  if (words.some((w) => w.length < 2)) throw bad("what you don't eat must be at least two letters");
+  return [...new Set(words)];
+}
+export function readShopping(v: unknown): Shopping | null {
+  if (v === null) return null;
+  const o = readObject(v, "shopping");
+  if (typeof o.every !== "number" || !Number.isInteger(o.every) || o.every < 1 || o.every > MAX_WEEKS) throw bad(`every must be 1 to ${MAX_WEEKS} weeks`);
+  return { from: readDay(o.from), every: o.every };
+}

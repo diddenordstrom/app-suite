@@ -1,4 +1,5 @@
 import type { Difficulty, Meal, Recipe, Rights } from "./api";
+import { isOut } from "./diet";
 import { isSide, shownTags, WEEKDAY, WEEKEND } from "./tags";
 import { addDays, isWeekend } from "./week";
 
@@ -69,6 +70,6 @@ export function suggest(recipes: Recipe[], meals: Meal[], today: string, day: st
   const planned = new Set([...not, ...meals.filter((m) => m.date >= today).map((m) => m.recipeId)]);
   const recent = new Set(meals.filter((m) => m.date >= from && m.date < today).map((m) => m.recipeId));
   const place = (r: Recipe) => (recent.has(r.id) ? 2 : 0) + (any || suits(r, day) === "well" ? 0 : 1) + random();
-  return recipes.filter((r) => !r.excluded && !planned.has(r.id) && (any || (!isSide(r) && suits(r, day) !== "no")))
+  return recipes.filter((r) => !isOut(r) && !planned.has(r.id) && (any || (!isSide(r) && suits(r, day) !== "no")))
     .map((r) => ({ r, at: place(r) })).sort((a, b) => a.at - b.at)[0]?.r;
 }

@@ -19,6 +19,7 @@ import { TagsPage } from "./pages/TagsPage";
 import { TiredPage, TonightPage } from "./pages/TonightPage";
 import { WeekPage } from "./pages/WeekPage";
 import { start, useStore } from "./store";
+import { Toast } from "./toast";
 import { Spinner } from "./ui";
 
 export function App() {
@@ -60,6 +61,7 @@ export function App() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       <TimerBar />
+      <Toast />
     </>
   );
 }

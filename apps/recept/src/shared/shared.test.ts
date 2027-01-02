@@ -12,7 +12,7 @@ import { nextStart, plannedWeeks, sentParts, spanFor, takes, waiting, weekNow } 
 import { addDays, daysBetween, isDay, mondayOf, today, weekNumber } from "./week";
 
 const recipe = (id: number, title: string, lines: string[] = [], over: Partial<Recipe> = {}): Recipe => ({
-  id, mine: true, title, minutes: 40, difficulty: null, servings: 4, tags: [], ingredients: lines.map((l) => parseIngredient(l)!), steps: [], source: "", sourceUrl: null, picture: null, excluded: false, favourite: false, remarks: [], createdAt: id, ...over,
+  id, mine: true, title, minutes: 40, difficulty: null, servings: 4, tags: [], ingredients: lines.map((l) => parseIngredient(l)!), steps: [], source: "", sourceUrl: null, picture: null, excluded: false, unfit: null, favourite: false, remarks: [], createdAt: id, ...over,
 });
 const meal = (id: number, recipeId: number, date: string, over: Partial<Meal> = {}): Meal => ({ id, recipeId, date, servings: 4, course: null, sent: false, freshSent: false, thawed: false, swapped: [], ...over });
 

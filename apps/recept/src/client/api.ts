@@ -44,6 +44,8 @@ export const tradeMeals = (id: number, other: number) => send(`/meals/${id}/trad
 export const setThawed = (id: number, done: boolean) => send(`/meals/${id}/thawed`, json("PUT", { done }));
 export const planWeeks = (start: string, weeks: number, meals: { recipeId: number; date: string; servings: number }[]) => send("/periods", json("POST", { start, weeks, meals }));
 export const savePrefs = (p: Pick<Prefs, "people" | "lunches"> & { weeks?: number; lessWaste?: boolean; frozen?: Partial<Prefs["frozen"]> }) => send("/prefs", json("PUT", p));
+/** What they don't eat and when they shop; only what is given is changed. */
+export const saveHabits = (h: Partial<Pick<Prefs, "avoid" | "lactoseFree" | "shopping">>) => send("/habits", json("PUT", h));
 /** The note on how it works is read. */
 export const closeIntro = () => send("/intro", { method: "POST" });
 export const setStaple = (s: { name: string; easy?: boolean; out?: boolean; remove?: boolean }) => send("/staples", json("POST", s));

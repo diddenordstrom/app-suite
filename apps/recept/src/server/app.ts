@@ -14,7 +14,7 @@ import { oauthClients, oauthCodes, oauthTokens, pushKeys, pushSubscriptions, ses
 import { exportFiles } from "./export";
 import { createGuests } from "./guest";
 import { ApiError, bad } from "./http";
-import { readCourse, readDay, readId, readNote, readObject, readRecipe, readRemark, readServings, readSpan, readSwap, readSwapped, readText, readUrl } from "./input";
+import { readAvoid, readCourse, readDay, readId, readNote, readObject, readRecipe, readRemark, readServings, readShopping, readSpan, readSwap, readSwapped, readText, readUrl } from "./input";
 import { createIca, fullNumber, type Ica } from "./ica";
 import { createKitchen, type Who } from "./kitchen";
 import { createKvitt, type Kvitt } from "./kvitt";
@@ -187,6 +187,17 @@ export function createApp(db: Db, config: Config, { now = () => new Date(), fetc
     if (typeof b.people !== "number" || !Number.isInteger(b.people) || b.people < 1 || b.people > MAX_PEOPLE) throw bad(`people must be 1 to ${MAX_PEOPLE}`);
     const people = b.people, lunches = b.lunches === true, weeks = b.weeks === undefined ? null : readWeeks(b.weeks), cold = b.frozen === undefined ? {} : readObject(b.frozen, "frozen");
     kitchen.setPrefs(c.get("hid"), (p) => ({ ...p, people, lunches, weeks: weeks ?? p.weeks, lessWaste: typeof b.lessWaste === "boolean" ? b.lessWaste : p.lessWaste, frozen: Object.fromEntries(COLD_GROUPS.map((g) => [g, typeof cold[g] === "boolean" ? cold[g] : p.frozen[g]])) as Prefs["frozen"] }));
+    return c.json({ ok: true });
+  });
+  /** What they don't eat and when they shop: only what is sent is changed. */
+  authed.put("/habits", async (c) => {
+    const b = await body(c);
+    const avoid = b.avoid === undefined ? null : readAvoid(b.avoid), shopping = b.shopping === undefined ? undefined : readShopping(b.shopping);
+    kitchen.setPrefs(c.get("hid"), (p) => ({
+      ...p, avoid: avoid ?? p.avoid, lactoseFree: typeof b.lactoseFree === "boolean" ? b.lactoseFree : p.lactoseFree,
+      // Planned for as long as it is shopped for, until something else is chosen.
+      ...(shopping !== undefined && { shopping, ...(shopping && { weeks: shopping.every }) }),
+    }));
     return c.json({ ok: true });
   });
   authed.post("/intro", (c) => { kitchen.setPrefs(c.get("hid"), (p) => ({ ...p, introDone: true })); return c.json({ ok: true }); });

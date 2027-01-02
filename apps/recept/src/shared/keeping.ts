@@ -31,7 +31,7 @@ export function groupOf(name: string): ColdGroup | null {
 /** What is not known is taken to keep, which at worst puts it on the earlier list. */
 export function kindOf(name: string, usual: Usual): Kind {
   // With what stands in brackets or after a comma: "kycklingfilé (fryst)".
-  const all = name.toLocaleLowerCase("sv"), n = shopName(name);
+  const all = name.toLocaleLowerCase("sv").replace(/(färsk[at]?|fryst[a]?) (?:eller|alt) (?:färsk[at]?|fryst[a]?)/, "$1"), n = shopName(name);
   if (FROZEN.test(all)) return "frozen";
   // A dough in the chiller, whatever comes with it.
   if (/pizza(kit|deg)/.test(n)) return "fresh";

@@ -6,7 +6,7 @@ import { BackIcon } from "./icons";
 
 /** One sheet: a single column on every screen, clear of the phone's edges. */
 export function Page({ children, className }: { children: ReactNode; className?: string }) {
-  return <main className={cn("mx-auto flex min-h-dvh w-full max-w-xl flex-col px-6 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(1.75rem+env(safe-area-inset-bottom))]", className)}>{children}</main>;
+  return <main className={cn("mx-auto flex min-h-dvh w-full max-w-xl flex-col px-6 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(1.75rem+max(var(--nav,0px),env(safe-area-inset-bottom)))]", className)}>{children}</main>;
 }
 
 const iconClass = "inline-flex size-11 shrink-0 items-center justify-center text-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-45 motion-safe:active:scale-95";

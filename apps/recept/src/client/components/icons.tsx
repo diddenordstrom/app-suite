@@ -17,3 +17,7 @@ export const PlusIcon = icon(<path d="M12 5v14M5 12h14" />);
 export const MinusIcon = icon(<path d="M5 12h14" />);
 export const CheckIcon = icon(<path d="M5 12.5l4.5 4.5L19 7.5" />);
 export const MoveIcon = icon(<path d="M8 4v15M4.5 15.5L8 19l3.5-3.5M16 20V5M12.5 8.5L16 5l3.5 3.5" />);
+export const TonightIcon = icon(<path d="M7 3v7a2.5 2.5 0 0 0 5 0V3M9.5 3v18M17 21v-7M17 14c-1.8 0-2.5-1.8-2.5-4.5S15.5 3 17 3z" />);
+export const WeekIcon = icon(<><rect x="4" y="5" width="16" height="15" rx="2" /><path d="M4 10h16M8.5 3v4M15.5 3v4" /></>);
+export const ShopIcon = icon(<><path d="M5 9h14l-1.3 10.5H6.3z" /><path d="M8.5 9L11 3.5M15.5 9L13 3.5" /></>);
+export const BookIcon = icon(<path d="M12 6.5C10 5 7.5 4.5 4 4.5v13.5c3.5 0 6 .5 8 2 2-1.5 4.5-2 8-2V4.5c-3.5 0-6 .5-8 2zM12 6.5V20" />);

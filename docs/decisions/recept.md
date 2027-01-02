@@ -1,6 +1,6 @@
 ---
 title: Recept, a shared cookbook without an algorithm
-summary: What households share and what is each one's own, how the menu goes by weeks and shopping by days, how categories and tags differ, how favourites and the turn of each dish work, how the dishes of a week go together (variety, what keeps shortest first, less waste), how things are thawed in time, what a new household meets, why suggestions are only a sorted list, why a planned day counts as cooked, how recipes come in (links, Claude over MCP), how measures add up in the shopping list, why the household's link lets anyone in without an account, how something else can be used for an ingredient, and how the week's shopping reaches Kvitt
+summary: What households share and what is each one's own, how the menu goes by weeks and shopping by days, how categories and tags differ, how favourites and the turn of each dish work, how the dishes of a week go together (variety, what keeps shortest first, less waste), how things are thawed in time, what a new household meets, why suggestions are only a sorted list, why a planned day counts as cooked, how recipes come in (links, Claude over MCP), how measures add up in the shopping list, why the household's link lets anyone in without an account, how something else can be used for an ingredient, and how the week's shopping reaches Kvitt, what a household doesn't eat, and why a tap is answered before the server
 type: decision
 status: accepted
 updated: 2027-01-02
@@ -64,7 +64,9 @@ The aim is what a meal kit gives: somebody has already chosen, everything is at 
 - **A swipe to the left takes one dish off the menu**, and "Ångra" stands in its place, which puts it back with what was bought and thawed for it. It was first passed over, since nobody sees that it is there and it could be in the way of going back on an iPhone. It was missed in use, so it is there as a shortcut: "Ändra" does the same, and nothing happens to the right, which is the way back.
 - **A dish that is held for a moment comes loose and can be dragged to another day** of the week on show. Two dinners that are alone on their days change places, and so does how many each is made for, since that belongs to the day, unless something is bought already. Otherwise the dish is put beside what is there, as a dessert should be. It says which while it is held. A handle on every row was passed over, as the rows are full; like the swipe it is a shortcut, and "Ändra" does the same and reaches other weeks.
 - **A planned week that has been emptied is to be planned again.** Weeks are remembered as planned, and a week whose dishes were all taken off was still skipped, so the button offered the week after. Now a week counts as planned only while it has a dish or a note. The week that is going on is never offered; its days are filled one by one.
-- **"Orkar inte"** puts something simple in tonight's place and moves the dish to the next empty day.
+- **"Orkar inte"** puts something simple in tonight's place. A dish that keeps waits for the next empty day. What is thawed or fresh is for tomorrow, and tomorrow's dish waits instead: at first thawed salmon could be moved a week.
+- **How long a dish takes has to be known for it to suit a weekday.** One over an hour, or that doesn't say, comes after those that are known to be done in time; "easy" says nothing about a stew that simmers for two hours.
+- **A no in the plan is for this time**, and under it stands a way to never have the dish suggested again, which is the same no as on the recipe.
 
 Passed over: choosing on a list of all the dishes at once, and drawings for dishes without a picture (they looked childish; a name in serif is enough).
 
@@ -87,7 +89,7 @@ Passed over: three questions before the first recipe, and a guided tour with a s
 
 ## Shopping from one day to another
 
-- **From today, for as long as the last time** (one to four weeks) or to any other day. Nothing has to be chosen, and no setting says when or how often one shops.
+- **From today, for as long as the last time** (one to four weeks) or to any other day. Nothing has to be chosen. Who wants to can say when they shop next and for how many weeks at a time; then the plan and the list are for that long, and those with notifications on hear two days before that it is time to plan, unless the days have dishes already. At first there was no such setting, but a plan that isn't made before the shop is no help.
 - **What keeps is bought for all of the days, what is fresh for the nearest seven.** The rest waits, the page says for how many dishes, and it is on the list the next time by itself. That is all there is to a big shop once a month with small ones between. One tap takes all of the fresh things at once.
 - **Nothing is bought twice**, as each dish remembers what of it is on a list. The days of two shops may overlap.
 - **How a thing keeps is told by its name**, from word lists (`shared/keeping.ts`). What isn't known is taken to keep.
@@ -107,11 +109,26 @@ A sheet of gelatine or three spoons of setting sugar: it depends on what is at h
 - **A list that was sent doesn't change**, as with servings. The recipe says so for a dish that is still to come.
 - What is taken out of the freezer goes by what is really used. The plan's suggestions go by the recipe.
 
+## What a household doesn't eat
+
+A few groups (fish, shellfish, nuts, egg, cheese, pork) and words of one's own, for the household. A dish with any of it is never suggested, and is among those left out in the cookbook, where it says why. The cookbook stays shared, and other households are not affected.
+
+- **Told by words in the title, the tags and the ingredients** (`shared/diet.ts`), so nobody has to mark recipes. It rather takes away one dish too many, also for something that is only a garnish. It can miss what goes by another name, and the setting says so: with an allergy one reads the package.
+- **It says how many recipes go away**, so that one sees what a word does.
+- **Gluten is not among the groups**: it is in too much that doesn't say so, and a list that looks safe and isn't is worse than none.
+- **Lactose-free is a setting of its own**, as the dishes stay and only what is bought changes: "laktosfri grädde" on the list.
+
+## A tap is answered at once
+
+Every change used to wait for the server and then for the whole cookbook to be fetched again before anything was seen, which was up to a second of nothing. Now a change is shown at once (`quick` in `client/store.ts`, what each looks like in `client/patches.ts`) and the server is told after, one change at a time and in order. If that fails it is taken back, and a line at the bottom of the screen says so, wherever one is by then. Only what leaves the app waits: a list sent to ICA or Kvitt, as one has to know that it came through.
+
 ## The freezer
 
 The evening before a dish with something frozen, planned by the app or by hand, "take out 500 g nötfärs" stands on the first page, and comes as a notification to those who have asked for it, at a time of their own (19:00 from the start). Only when something has to thaw, only once, and not when somebody has ticked it. Meat and fish always count; vegetables, bread and prawns, which often go in as they are, only when the recipe speaks of them as thawed. It is counted from the plan; there is no stock to keep.
 
 ## The look
+
+On a phone the sections are at the bottom, within reach of a thumb and always in view, and so is the button that sends the shopping list. On a wider screen they are at the top, as in a paper.
 
 Chosen from three mocks: the same print as before, with a clearer part for each thing. Serif is only for titles and dishes, what can be pressed has an outline or a fill, what is to be done now lies on a plate of its own, a part starts with a heavy rule, and pictures go out to the edges.
 
@@ -141,6 +158,7 @@ A recipe's measure is of little use in a shop: nobody looks for 5 dl sugar or a 
 - **One name for one thing.** "Riven vitlöksklyfta", "3 vitlöksklyftor" and "vitlök" are one line, "Svenskt Smör från Arla®" is butter and "port penne" is penne. How it is prepared and whose brand it is go from the name; of "a eller b" the first is bought. Recipes keep their own words, only the list is changed, so it works for links as they come. Tried on all the ingredients of a household's first thirty recipes.
 - **Weight, volume or a number, as a shop has it:** a pot of parsley and not 45 g, grated cheese in g and not dl, whole onions. Packets and cans for what nearly always comes in one size (sugar, flour, rice, pasta, lentils, crushed tomatoes, coconut milk, beans). This goes back on "never guess what a can holds", for those only; the sizes are the usual ones, from general knowledge. Cream, wine, meat and potatoes keep how much it is.
 - **Everything in volume is one sum**, spoons too (5 and 15 ml), and potatoes and carrots are weighed also when a recipe counts them.
+- **What goes with a dish without an amount is bought for as many as eat** ("hamburgerbröd", "tomater", "potatis eller ris"): a usual amount for each, from a short table, and the list says that it is about. Before, a dish's potatoes could vanish into another's. How much is bought is a little more than how much is eaten.
 - **What says nothing in a shop is left out**: less than half a dl, pinches, and dl of what comes in a jar or a bottle ("Ketchup", "Gochujang").
 - **Spices asked for by the spoon are taken to be at home**, folded away with the staples. One that is out is ticked there. Other things by the spoon are still bought, since not every kitchen has them.
 - **Claude is told to write the same way from the start:** the shop's name first, how it is prepared after a comma.

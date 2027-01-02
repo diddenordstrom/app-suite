@@ -1,20 +1,22 @@
 import { type ReactNode, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { COLD_GROUPS, type Prefs, type Recipe, type State } from "@/shared/api";
+import { isDiet, isOut } from "@/shared/diet";
 import { fromOpened } from "@/shared/mix";
 import { asMeals, dishDays, ideasFor, isTheme, FIRST_DAYS, planFor, servingsFor } from "@/shared/planning";
 import { countTags } from "@/shared/recipes";
 import { MAX_WEEKS, nextStart, plannedWeeks } from "@/shared/trips";
 import { addDays, daysBetween, isDay, mondayOf, today, weekDays, weekday, weekNumber } from "@/shared/week";
-import { pictureUrl, planWeeks, savePrefs } from "../api";
+import { pictureUrl, planWeeks, savePrefs, setExcluded } from "../api";
 import { BackIcon, HeartIcon, NextIcon } from "../components/icons";
 import { Back, dishName, Heading, IconAction, inkButton, outlineButton, Page, textButton, Title, tray, trayPiece } from "../components/Page";
 import { TagLine } from "../components/Tags";
 import { dayName, inWords, level, shortWeekday, upper, weekdayName } from "../format";
 import { t, tn } from "../i18n";
 import { drop, load, save } from "../keep";
-import { act, problem } from "../store";
-import { cn, ErrorText } from "../ui";
+import * as patch from "../patches";
+import { quick } from "../store";
+import { cn } from "../ui";
 
 /** Kept on the phone, so that half a plan is still there after the door has rung. */
 const DRAFT = "recept:plan";
@@ -28,31 +30,29 @@ export function PlanningPage({ state }: { state: State }) {
   const now = today(), navigate = useNavigate();
   const [draft, show] = useState<Draft | null>(() => { const d = load<Draft>(DRAFT); return d && d.made === now && d.weeks && Object.values(d.dishes).every((id) => state.recipes.some((r) => r.id === id)) ? d : null; });
   const set = (d: Draft | null) => { show(d); if (d) save(DRAFT, d); else drop(DRAFT); };
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const finish = async (d: Draft) => {
-    set(d); setBusy(true); setError(null);
-    try {
-      const days = [...Object.keys(d.dishes), ...state.meals.map((m) => m.date)];
-      await act(planWeeks(d.start, d.weeks, Object.entries(d.dishes).map(([date, recipeId]) => ({ date, recipeId, servings: servingsFor(date, state.prefs, days) }))));
-      drop(DRAFT);
-      // With something on every day there is no rest to fill in.
-      const has = [...days, ...state.notes.map((n) => n.date)], open = Array.from({ length: d.weeks * 7 }, (_, n) => addDays(d.start, n)).some((x) => x >= today() && !has.includes(x));
-      navigate(open ? `/planera/resten?v=${d.start}&antal=${d.weeks}` : `/veckan?v=${d.start}`, { replace: true });
-    } catch (e) { setError(problem(e)); setBusy(false); }
+  const finish = (d: Draft) => {
+    const days = [...Object.keys(d.dishes), ...state.meals.map((m) => m.date)];
+    const meals = Object.entries(d.dishes).map(([date, recipeId]) => ({ date, recipeId, servings: servingsFor(date, state.prefs, days) }));
+    const mondays = Array.from({ length: d.weeks }, (_, w) => addDays(d.start, w * 7));
+    // Kept until the server has it, so that no choices are lost with the connection.
+    save(DRAFT, d);
+    void quick(() => planWeeks(d.start, d.weeks, meals), patch.all((x) => ({ ...x, periods: [...new Set([...x.periods, ...mondays])] }), ...meals.map((m) => patch.withMeal(state, m)))).then((ok) => { if (ok) drop(DRAFT); });
+    // With something on every day there is no rest to fill in.
+    const has = [...days, ...state.notes.map((n) => n.date)], open = Array.from({ length: d.weeks * 7 }, (_, n) => addDays(d.start, n)).some((x) => x >= now && !has.includes(x));
+    navigate(open ? `/planera/resten?v=${d.start}&antal=${d.weeks}` : `/veckan?v=${d.start}`, { replace: true });
   };
-  if (!draft) return <Setup state={state} onGo={(d) => (Object.keys(d.dishes).length ? set(d) : void finish(d))} error={error} busy={busy} />;
-  return <Ideas state={state} draft={draft} set={set} finish={(d) => void finish(d)} busy={busy} error={error} />;
+  if (!draft) return <Setup state={state} onGo={(d) => (Object.keys(d.dishes).length ? set(d) : finish(d))} />;
+  return <Ideas state={state} draft={draft} set={set} finish={finish} />;
 }
 
-function Setup({ state, onGo, busy, error }: { state: State; onGo: (d: Draft) => void; busy: boolean; error: string | null }) {
+function Setup({ state, onGo }: { state: State; onGo: (d: Draft) => void }) {
   const now = today();
   const [params] = useSearchParams(), asked = params.get("v");
   const [start, setStart] = useState(() => (isDay(asked) && mondayOf(asked) >= mondayOf(now) ? mondayOf(asked) : nextStart(plannedWeeks(state), now)));
   const [on, setOn] = useState<number[]>(() => load<number[]>(DAYS) ?? FIRST_DAYS);
   const [weeks, setWeeks] = useState(state.prefs.weeks), each = Array.from({ length: weeks }, (_, w) => w);
   const [themes, setThemes] = useState<(string | undefined)[]>(() => Array.from({ length: MAX_WEEKS }, () => undefined));
-  const tags = countTags(state.recipes.filter((r) => !r.excluded)).filter((x) => x.count >= ENOUGH && isTheme(x.tag)).sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag)).map((x) => x.tag);
+  const tags = countTags(state.recipes.filter((r) => !isOut(r))).filter((x) => x.count >= ENOUGH && isTheme(x.tag)).sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag)).map((x) => x.tag);
   const taken = [...state.meals.map((m) => m.date), ...state.notes.map((n) => n.date)];
   const plan = each.map((w) => dishDays(addDays(start, w * 7), on));
   const days = plan.flat().filter((d) => d >= now && !taken.includes(d));
@@ -62,7 +62,7 @@ function Setup({ state, onGo, busy, error }: { state: State; onGo: (d: Draft) =>
   const go = () => {
     // As many the next time.
     save(DAYS, on);
-    if (weeks !== state.prefs.weeks) act(savePrefs({ people: state.prefs.people, lunches: state.prefs.lunches, weeks })).catch(() => {});
+    if (weeks !== state.prefs.weeks) void quick(() => savePrefs({ people: state.prefs.people, lunches: state.prefs.lunches, weeks }), patch.prefs({ weeks }));
     onGo({ made: now, start, weeks, themes, said: 0, no: [], dishes: planFor(state.recipes, state.meals, now, days, start, themes, state.prefs) });
   };
   return (
@@ -89,8 +89,7 @@ function Setup({ state, onGo, busy, error }: { state: State; onGo: (d: Draft) =>
           </div>
         </section>
       ))}</Themes>
-      <ErrorText>{error}</ErrorText>
-      <button type="button" disabled={busy || !days.length} className={inkButton} onClick={go}>{t("plan.show")}</button>
+      <button type="button" disabled={!days.length} className={inkButton} onClick={go}>{t("plan.show")}</button>
     </Page>
   );
 }
@@ -100,12 +99,13 @@ const Themes = ({ many, children }: { many: boolean; children: ReactNode }) => (
   ? <details className="mb-6"><summary className="flex min-h-11 cursor-pointer items-center border-t-2 border-foreground font-bold focus-visible:outline-2 focus-visible:outline-ring">{t("plan.themes")}</summary><div className="mt-3">{children}</div></details>
   : children);
 /** What the plan goes by, in a sentence, so that it can be seen without being asked for. */
-function basis({ people, lunches, frozen }: Prefs): string {
+function basis({ people, lunches, frozen, avoid, lactoseFree }: Prefs): string {
   const cold = COLD_GROUPS.filter((g) => frozen[g]).map((g) => t(g === "seafood" ? "plan.seafood" : `cold.${g}`).toLocaleLowerCase());
-  return `${tn(lunches ? "plan.forLunch" : "plan.for", people)} ${cold.length ? t("plan.frozen", { what: inWords(cold) }) : t("plan.fresh")}`;
+  const without = [...avoid.map((a) => (isDiet(a) ? t(`diet.${a}`).toLocaleLowerCase() : a)), ...(lactoseFree ? [t("diet.lactoseWord")] : [])];
+  return `${tn(lunches ? "plan.forLunch" : "plan.for", people)} ${cold.length ? t("plan.frozen", { what: inWords(cold) }) : t("plan.fresh")}${without.length ? ` ${t("plan.without", { what: inWords(without) })}` : ""}`;
 }
 
-function Ideas({ state, draft, set, finish, busy, error }: { state: State; draft: Draft; set: (d: Draft | null) => void; finish: (d: Draft) => void; busy: boolean; error: string | null }) {
+function Ideas({ state, draft, set, finish }: { state: State; draft: Draft; set: (d: Draft | null) => void; finish: (d: Draft) => void }) {
   const days = Object.keys(draft.dishes).sort(), at = Math.min(draft.said, days.length - 1), day = days[at]!;
   const [three, setThree] = useState<Recipe[] | null>(null);
   const r = state.recipes.find((x) => x.id === draft.dishes[day])!;
@@ -120,6 +120,8 @@ function Ideas({ state, draft, set, finish, busy, error }: { state: State; draft
     // When everything has been said no to, those come again.
     setThree((more.length ? more : ideasFor(state.recipes, meals, today(), wish, [r.id], state.prefs)).slice(0, 3));
   };
+  /** A no for good, where it is thought of. Other dishes are still to choose from. */
+  const never = () => void quick(() => setExcluded(r.id, true), patch.recipe(r.id, { excluded: true, favourite: false }), { done: { text: t("plan.neverDone", { title: r.title }), go: { label: t("recipe.cookedUndo"), run: () => void quick(() => setExcluded(r.id, false), patch.recipe(r.id, { excluded: false })) } } });
   const meta = (x: Recipe) => [x.minutes && t("recipe.minutes", { n: x.minutes }), level(x), t("recipe.servings", { n: servingsFor(day, state.prefs, all) })].filter(Boolean).join(", ");
   return (
     <Page>
@@ -131,14 +133,15 @@ function Ideas({ state, draft, set, finish, busy, error }: { state: State; draft
           <ul>
             {three.map((x) => (
               <li key={x.id} className="border-t border-border">
-                <button type="button" disabled={busy} onClick={() => on({ ...draft, dishes: { ...draft.dishes, [day]: x.id }, no: [...draft.no, r.id] })} className="flex w-full items-center gap-3.5 py-3 text-left focus-visible:outline-2 focus-visible:outline-ring">
+                <button type="button" onClick={() => on({ ...draft, dishes: { ...draft.dishes, [day]: x.id }, no: [...draft.no, r.id] })} className="flex w-full items-center gap-3.5 py-3 text-left focus-visible:outline-2 focus-visible:outline-ring">
                   {x.picture !== null && <img src={pictureUrl(x.id, x.picture)} alt="" className="size-20 shrink-0 rounded-md bg-muted object-cover" />}
                   <span className="min-w-0 flex-1"><span className={dishName}>{x.title}</span><span className="mt-0.5 block text-[0.95rem] text-muted-foreground">{meta(x)}</span><TagLine recipe={x} /></span>
                 </button>
               </li>
             ))}
           </ul>
-          <div className="mt-2 flex flex-wrap gap-x-6"><button type="button" className={textButton} onClick={() => setThree(null)}>{t("plan.undo")}</button><button type="button" className={textButton} disabled={busy} onClick={() => { const rest = Object.fromEntries(Object.entries(draft.dishes).filter(([d]) => d !== day)); setThree(null); const next = { ...draft, dishes: rest, said: at }; if (at < days.length - 1) set(next); else finish(next); }}>{t("plan.leaveOpen")}</button></div>
+          <div className="mt-2 flex flex-wrap gap-x-6"><button type="button" className={textButton} onClick={() => setThree(null)}>{t("plan.undo")}</button><button type="button" className={textButton} onClick={() => { const rest = Object.fromEntries(Object.entries(draft.dishes).filter(([d]) => d !== day)); setThree(null); const next = { ...draft, dishes: rest, said: at }; if (at < days.length - 1) set(next); else finish(next); }}>{t("plan.leaveOpen")}</button></div>
+          {!r.excluded && <button type="button" className={cn(textButton, "self-start")} onClick={never}>{t("plan.never", { title: r.title })}</button>}
         </>
       ) : (
         <>
@@ -151,11 +154,10 @@ function Ideas({ state, draft, set, finish, busy, error }: { state: State; draft
             {r.favourite && <p className="flex items-center gap-1.5 text-muted-foreground"><HeartIcon on className="size-[1.1rem] text-signature" />{t("plan.favourite")}</p>}
             {pack && <p className="text-muted-foreground">{t("plan.sharesPack", { what: pack.name, day: weekdayName(pack.day) })}</p>}
           </div>
-          <div className="mt-6 grid grid-cols-2 gap-2.5"><button type="button" disabled={busy} className={outlineButton} onClick={no}>{t("plan.no")}</button><button type="button" disabled={busy} className={inkButton} onClick={() => on(draft)}>{t("plan.yes")}</button></div>
-          {days.length - at > 1 && <button type="button" disabled={busy} className={cn(textButton, "mt-1 w-full justify-center")} onClick={() => finish(draft)}>{tn("plan.yesAll", days.length - at)}</button>}
+          <div className="mt-6 grid grid-cols-2 gap-2.5"><button type="button" className={outlineButton} onClick={no}>{t("plan.no")}</button><button type="button" className={inkButton} onClick={() => on(draft)}>{t("plan.yes")}</button></div>
+          {days.length - at > 1 && <button type="button" className={cn(textButton, "mt-1 w-full justify-center")} onClick={() => finish(draft)}>{tn("plan.yesAll", days.length - at)}</button>}
         </>
       )}
-      <ErrorText>{error}</ErrorText>
     </Page>
   );
 }

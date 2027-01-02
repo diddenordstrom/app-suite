@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import type { Meal, Recipe, State } from "@/shared/api";
-import { courseOf, easyDishes, isEvening, lunchDays, nextFree, served } from "@/shared/planning";
+import { courseOf, easyDishes, isEvening, lunchDays, putOff, served } from "@/shared/planning";
 import { cooked } from "@/shared/recipes";
 import { toThaw } from "@/shared/keeping";
 import { nextStart, plannedWeeks } from "@/shared/trips";
@@ -12,8 +12,9 @@ import { Back, dishName, Heading, inkButton, outlineButton, Page, panel, textBut
 import { Sections } from "../components/Sections";
 import { dayName, inWords, recipeMeta, upper, weekdayName } from "../format";
 import { t } from "../i18n";
-import { act, problem } from "../store";
-import { cn, ErrorText } from "../ui";
+import * as patch from "../patches";
+import { quick } from "../store";
+import { cn } from "../ui";
 
 /** When dinner is, for a dish that has to be started long before. */
 const DINNER = 18 * 60;
@@ -81,20 +82,18 @@ function Dinner({ meal, recipe: r, state, first, several }: { meal: Meal; recipe
 
 /** Ticked by anyone in the household; then nobody is told about it in the evening. */
 function Thaw({ meal, text, title }: { meal: Meal; text: string; title: string }) {
-  const [error, setError] = useState<string | null>(null);
   return (
     <div className="mt-5">
       <label className={cn(panel, "flex cursor-pointer items-center gap-3.5")}>
-        <input type="checkbox" checked={meal.thawed} onChange={(e) => { setError(null); act(setThawed(meal.id, e.target.checked)).catch((x: unknown) => setError(problem(x))); }} className="size-6 shrink-0 accent-foreground" />
+        <input type="checkbox" checked={meal.thawed} onChange={(e) => { const done = e.target.checked; void quick(() => setThawed(meal.id, done), patch.meal(meal.id, { thawed: done })); }} className="size-6 shrink-0 accent-foreground" />
         <span className="leading-snug"><span className={cn("block text-[1.06rem] font-semibold", meal.thawed && "text-muted-foreground line-through")}>{t("thaw.take", { what: text })}</span><span className="block text-[0.95rem] text-muted-foreground">{t("thaw.for", { title })}</span></span>
       </label>
-      <ErrorText>{error}</ErrorText>
     </div>
   );
 }
 
 /** Three at a time of what is made of next to nothing. */
-function EasyList({ state, busy, onPick }: { state: State; busy: boolean; onPick: (r: Recipe) => void }) {
+function EasyList({ state, onPick }: { state: State; onPick: (r: Recipe) => void }) {
   const [from, setFrom] = useState(0);
   const all = easyDishes(state.recipes, state.meals, today()), last = cooked(state.meals, today());
   const shown = all.slice(from, from + 3);
@@ -104,7 +103,7 @@ function EasyList({ state, busy, onPick }: { state: State; busy: boolean; onPick
       <ul className="mt-2">
         {shown.map((r) => (
           <li key={r.id} className="border-t border-border first:border-t-0">
-            <button type="button" disabled={busy} onClick={() => onPick(r)} className="flex w-full items-center gap-3.5 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-ring">
+            <button type="button" onClick={() => onPick(r)} className="flex w-full items-center gap-3.5 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-ring">
               {r.picture !== null && <img src={pictureUrl(r.id, r.picture)} alt="" className="size-16 shrink-0 rounded-md bg-muted object-cover" />}
               <span className="min-w-0 flex-1"><span className={dishName}>{r.title}</span><span className="mt-0.5 block text-[0.95rem] text-muted-foreground">{recipeMeta(r, last.get(r.id)?.last)}</span></span>
               <NextIcon className="size-4 text-muted-foreground" />
@@ -119,15 +118,13 @@ function EasyList({ state, busy, onPick }: { state: State; busy: boolean; onPick
 
 function OpenEvening({ state }: { state: State }) {
   const navigate = useNavigate(), now = today();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const run = async (what: () => Promise<unknown>, to?: string) => { setBusy(true); setError(null); try { await act(what()); if (to) navigate(to); } catch (e) { setError(problem(e)); } setBusy(false); };
+  const cook = (r: Recipe) => { const m = { recipeId: r.id, date: now, servings: state.prefs.people, cooked: true }; void quick(() => addMeal(m), patch.withMeal(state, m)); navigate(`/recept/${r.id}?port=${m.servings}&laga=1`); };
+  const mark = (kind: "out" | "leftovers") => void quick(() => setNote(now, kind), patch.note(now, kind));
   return (
     <section>
       <header className="mt-5 space-y-1.5"><p className="text-muted-foreground">{upper(dayName(now))}</p><Title>{t("easy.title")}</Title></header>
-      <EasyList state={state} busy={busy} onPick={(r) => void run(() => addMeal({ recipeId: r.id, date: now, servings: state.prefs.people, cooked: true }), `/recept/${r.id}?port=${state.prefs.people}&laga=1`)} />
-      <ErrorText>{error}</ErrorText>
-      <div className="flex flex-wrap gap-x-6"><Link to={`/veckan/${now}`} className={textButton}>{t("fill.own")}</Link><button type="button" disabled={busy} className={textButton} onClick={() => void run(() => setNote(now, "out"))}>{t("fill.out")}</button><button type="button" disabled={busy} className={textButton} onClick={() => void run(() => setNote(now, "leftovers"))}>{t("note.leftovers")}</button></div>
+      <EasyList state={state} onPick={cook} />
+      <div className="flex flex-wrap gap-x-6"><Link to={`/veckan/${now}`} className={textButton}>{t("fill.own")}</Link><button type="button" className={textButton} onClick={() => mark("out")}>{t("fill.out")}</button><button type="button" className={textButton} onClick={() => mark("leftovers")}>{t("note.leftovers")}</button></div>
     </section>
   );
 }
@@ -135,28 +132,27 @@ function OpenEvening({ state }: { state: State }) {
 /** Something simple instead of tonight's dish, which waits for the next empty day. */
 export function TiredPage({ state }: { state: State }) {
   const navigate = useNavigate(), now = today();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const tonight = served(now, state.meals, state.recipes).filter(isEvening);
-  if (!tonight.length && !busy) return <Navigate to="/" replace />;
-  const to = nextFree(state.meals, state.notes, now);
+  const [gone, setGone] = useState(false);
+  if (gone) return null;
+  const moves = putOff(state, now), tonight = moves.filter((x) => x.meal.date === now), others = moves.filter((x) => x.meal.date !== now);
+  if (!tonight.length) return <Navigate to="/" replace />;
+  const to = tonight[0]!.to, list = (some: typeof moves) => inWords(some.map((x) => x.recipe.title));
   const waits = tonight.some((x) => toThaw(x.meal, x.recipe, state.prefs.frozen).length > 0) && daysBetween(now, to) > 2;
-  const instead = async (what?: () => Promise<unknown>, path = "/") => {
-    setBusy(true); setError(null);
-    try {
-      // The whole dinner goes, each course as what it is.
-      await act((async () => { for (const { meal } of tonight) await changeMeal(meal.id, { date: to, ...(meal.course && { course: meal.course }) }); await what?.(); })());
-      navigate(path, { replace: true });
-    } catch (e) { setError(problem(e)); setBusy(false); }
+  const instead = (r?: Recipe | "out") => {
+    setGone(true);
+    // The whole dinner goes, each course as what it is.
+    for (const { meal, to: date } of moves) void quick(() => changeMeal(meal.id, { date, ...(meal.course && { course: meal.course }) }), patch.meal(meal.id, { date }));
+    if (r === "out") void quick(() => setNote(now, "out"), patch.note(now, "out"));
+    else if (r) { const m = { recipeId: r.id, date: now, servings: state.prefs.people, cooked: true }; void quick(() => addMeal(m), patch.withMeal(state, m)); return navigate(`/recept/${r.id}?port=${m.servings}&laga=1`, { replace: true }); }
+    navigate("/", { replace: true });
   };
   return (
     <Page>
       <div><Back to="/" /></div>
       <Title className="mt-2">{t("tired.title")}</Title>
-      <div className={cn(panel, "mt-4")}><p className="font-semibold">{t("tired.moves", { title: inWords(tonight.map((x) => x.recipe.title)), day: dayName(to) })}</p>{waits && <p className="mt-0.5 text-[0.95rem] text-muted-foreground">{t("tired.meat")}</p>}</div>
-      <EasyList state={state} busy={busy} onPick={(r) => void instead(() => addMeal({ recipeId: r.id, date: now, servings: state.prefs.people, cooked: true }), `/recept/${r.id}?port=${state.prefs.people}&laga=1`)} />
-      <ErrorText>{error}</ErrorText>
-      <div className="flex flex-wrap gap-x-6"><button type="button" disabled={busy} className={textButton} onClick={() => void instead(() => setNote(now, "out"))}>{t("fill.out")}</button><button type="button" disabled={busy} className={textButton} onClick={() => void instead()}>{t("tired.only")}</button></div>
+      <div className={cn(panel, "mt-4")}><p className="font-semibold">{t("tired.moves", { title: list(tonight), day: dayName(to) })}</p>{others.length > 0 && <p className="mt-0.5 text-[0.95rem] text-muted-foreground">{t("tired.moves", { title: list(others), day: dayName(others[0]!.to) })}</p>}{waits && <p className="mt-0.5 text-[0.95rem] text-muted-foreground">{t("tired.meat")}</p>}</div>
+      <EasyList state={state} onPick={(r) => instead(r)} />
+      <div className="flex flex-wrap gap-x-6"><button type="button" className={textButton} onClick={() => instead("out")}>{t("fill.out")}</button><button type="button" className={textButton} onClick={() => instead()}>{t("tired.only")}</button></div>
     </Page>
   );
 }
