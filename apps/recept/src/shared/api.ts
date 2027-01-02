@@ -114,7 +114,7 @@ export interface Shopping { from: string; every: number }
 export const MAX_PEOPLE = 12;
 
 /** Days to shop for, both ends with. */
-export interface Span { from: string; to: string; /** Fresh things for all of it, not only the nearest week. */ allFresh?: boolean }
+export interface Span { from: string; to: string; /** Fresh things for all of it, not only the nearest week. */ allFresh?: boolean; /** Fresh things up to and with this day, when they shop later than `from`; else for the nearest week. */ freshTo?: string }
 
 export interface DayNote { date: string; kind: NoteKind }
 

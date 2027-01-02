@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useLayoutEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { t } from "../i18n";
 import { cn } from "../ui";
@@ -46,3 +46,13 @@ export const tray = "grid auto-cols-fr grid-flow-col rounded-md bg-muted p-[3px]
 export const trayPiece = (on: boolean) => cn("min-h-11 rounded-[2px] px-1.5 text-base focus-visible:outline-2 focus-visible:outline-ring", on ? "bg-background font-semibold" : "text-muted-foreground");
 /** The chosen one of several words in a row, underlined as in a paper's menu. */
 export const choice = (on: boolean) => cn("inline-flex min-h-12 items-center text-base focus-visible:outline-2 focus-visible:outline-ring", on ? "font-semibold shadow-[inset_0_-3px_0_var(--foreground)]" : "text-muted-foreground");
+
+/** What a page is for, in view at its end however long it is. What is said at the bottom of the screen (toast.tsx) goes above it. */
+export function Foot({ children, className }: { children: ReactNode; className?: string }) {
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty("--foot", "4.75rem");
+    return () => { root.style.removeProperty("--foot"); };
+  }, []);
+  return <div className={cn("sticky bottom-[calc(var(--nav,0px)+var(--timers,0px))] z-10 -mx-6 border-t border-border bg-background px-6 py-3", className)}>{children}</div>;
+}

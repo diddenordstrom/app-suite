@@ -4,6 +4,7 @@
 
 ## Recent activity
 
+- 2027-01-02 · decision · Recept: the dinners are chosen already, from one shop to the next ([log/2027-01.md](log/2027-01.md))
 - 2027-01-02 · decision · Recept: what one doesn't eat, when one shops, and taps that are answered at once ([log/2027-01.md](log/2027-01.md))
 - 2027-01-02 · decision · Recept: about what is in a serving, without AI ([log/2027-01.md](log/2027-01.md))
 - 2027-01-02 · decision · Recept: dishes are dragged between the days of a week ([log/2027-01.md](log/2027-01.md))
@@ -11,7 +12,6 @@
 - 2027-01-02 · decision · Recept: read a dish before it is put on a day ([log/2027-01.md](log/2027-01.md))
 - 2027-01-01 · decision · A new app needs no secrets of its own ([log/2027-01.md](log/2027-01.md))
 - 2027-01-01 · decision · Each app's server is one bundled file ([log/2027-01.md](log/2027-01.md))
-- 2027-01-02 · decision · Stjärnklart: a calendar of what is coming up ([log/2027-01.md](log/2027-01.md))
 
 ## Pages
 

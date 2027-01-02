@@ -83,7 +83,7 @@ export function createApp(db: Db, config: Config, { now = () => new Date(), fetc
   for (const path of ["/tags", "/kvitt", "/ica/*", "/household/invite", "/household/members/*", "/join/*", "/mcp/*"]) authed.use(path, account);
   authed.use("*", async (c, next) => (c.req.path.endsWith("/picture") ? tooLarge(MAX_PICTURE_BYTES) : tooLarge(512 * 1024))(c, next));
 
-  const readWeeks = (v: unknown): number => { if (typeof v !== "number" || !Number.isInteger(v) || v < 1 || v > MAX_WEEKS) throw bad(`weeks must be 1 to ${MAX_WEEKS}`); return v; };
+  const readWeeks = (v: unknown, most = MAX_WEEKS): number => { if (typeof v !== "number" || !Number.isInteger(v) || v < 1 || v > most) throw bad(`weeks must be 1 to ${most}`); return v; };
 
   authed.get("/state", (c) => {
     const { hid, guest, admin } = c.get("who");
@@ -169,7 +169,8 @@ export function createApp(db: Db, config: Config, { now = () => new Date(), fetc
   authed.post("/periods", async (c) => {
     const b = await body(c), start = readDay(b.start);
     if (weekday(start) !== 1) throw bad("start must be a Monday");
-    const mondays = Array.from({ length: b.weeks === undefined ? 2 : readWeeks(b.weeks) }, (_, w) => addDays(start, w * 7)), end = addDays(mondays.at(-1)!, 7);
+    // A menu from one shop to the next can reach into one calendar week more.
+    const mondays = Array.from({ length: b.weeks === undefined ? 2 : readWeeks(b.weeks, MAX_WEEKS + 1) }, (_, w) => addDays(start, w * 7)), end = addDays(mondays.at(-1)!, 7);
     if (!Array.isArray(b.meals) || b.meals.length > mondays.length * 7) throw bad("meals must be a list");
     const meals = b.meals.map((v) => { const m = readObject(v, "each meal"); return { recipeId: readId(m.recipeId, "recipeId"), date: readDay(m.date), servings: readServings(m.servings) }; });
     if (meals.some((m) => m.date < start || m.date >= end)) throw bad("every meal must be within the weeks");

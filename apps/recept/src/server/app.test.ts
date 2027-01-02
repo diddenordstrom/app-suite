@@ -530,7 +530,8 @@ describe("weeks and shopping", () => {
   it("are one to four at a time, as many as the last time", async () => {
     const id = (await anna.state()).recipes[0]!.id, start = "2027-01-25";
     for (const weeks of [0, 5, 1.5, "2"]) {
-      expect((await anna.call("POST", "/periods", { start, weeks, meals: [] })).status).toBe(400);
+      // From one shop to the next, four weeks reach into a fifth.
+      expect((await anna.call("POST", "/periods", { start, weeks: weeks === 5 ? 6 : weeks, meals: [] })).status).toBe(400);
       expect((await anna.call("PUT", "/prefs", { people: 2, lunches: true, weeks })).status).toBe(400);
     }
     expect((await anna.call("POST", "/periods", { start, weeks: 1, meals: [{ recipeId: id, date: "2027-02-01", servings: 2 }] })).status).toBe(400);

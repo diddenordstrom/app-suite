@@ -4,12 +4,11 @@ import { isNew } from "./components/Intro";
 import { TimerBar } from "./components/Timers";
 import { useAwake } from "./components/useAwake";
 import { EditPage } from "./pages/EditPage";
-import { FillPage } from "./pages/FillPage";
 import { GuestPage } from "./pages/GuestPage";
 import { JoinPage } from "./pages/JoinPage";
 import { ListPage } from "./pages/ListPage";
 import { PickPage } from "./pages/PickPage";
-import { PlanningPage } from "./pages/PlanningPage";
+import { PlannedPage, PlanningPage } from "./pages/PlanningPage";
 import { RecipePage } from "./pages/RecipePage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { ShopPage } from "./pages/ShopPage";
@@ -53,7 +52,8 @@ export function App() {
         <Route path="/handla" element={<ShopPage state={state} />} />
         <Route path="/handla/basvaror" element={<StaplesPage state={state} />} />
         <Route path="/planera" element={<PlanningPage state={state} />} />
-        <Route path="/planera/resten" element={<FillPage state={state} />} />
+        <Route path="/planera/klart" element={<PlannedPage state={state} />} />
+        <Route path="/planera/resten" element={<Navigate to="/veckan" replace />} />
         <Route path="/veckan/:day" element={<PickPage state={state} />} />
         <Route path="/installningar" element={<SettingsPage state={state} />} />
         <Route path="/installningar/taggar" element={<TagsPage state={state} />} />

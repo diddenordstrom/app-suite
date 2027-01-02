@@ -36,7 +36,7 @@ export function readNote(v: unknown): NoteKind | null {
 export function readSpan(b: Record<string, unknown>): Span {
   const from = readDay(b.from), to = readDay(b.to);
   if (to < from) throw bad("to must not be before from");
-  return { from, to, allFresh: b.allFresh === true };
+  return { from, to, allFresh: b.allFresh === true, ...(b.freshTo !== undefined && { freshTo: readDay(b.freshTo) }) };
 }
 export function readCourse(v: unknown): Course {
   if (!COURSES.includes(v as Course)) throw bad(`course must be one of ${COURSES.join(", ")}`);

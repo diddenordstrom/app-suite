@@ -5,7 +5,7 @@ import { toThaw } from "@/shared/keeping";
 import { averageOf, roundKcal } from "@/shared/nutrition";
 import { isTreatDay, served, traded, tradesWith } from "@/shared/planning";
 import { goodsFor } from "@/shared/shopping";
-import { nextStart, plannedWeeks, spanFor, takes, weekNow } from "@/shared/trips";
+import { planSpan, plannedWeeks, spanFor, takes, weekNow } from "@/shared/trips";
 import { addDays, isDay, mondayOf, today, weekDays, weekNumber } from "@/shared/week";
 import { changeMeal, clearWeek, removeMeal, restoreMeal, setNote, tradeMeals } from "../api";
 import { BackIcon, NextIcon } from "../components/icons";
@@ -13,7 +13,7 @@ import { DayRow, DayText, MealRow } from "../components/MealRow";
 import { dishName, IconLink, inkButton, outlineButton, Page, textButton, Title } from "../components/Page";
 import { Sections } from "../components/Sections";
 import { useLift } from "../components/useLift";
-import { dayName, upper, weekdayName } from "../format";
+import { dayMonth, dayName, upper, weekdayName } from "../format";
 import { t } from "../i18n";
 import * as patch from "../patches";
 import { quick } from "../store";
@@ -24,8 +24,8 @@ export function WeekPage({ state }: { state: State }) {
   const [params] = useSearchParams(), navigate = useNavigate();
   const asked = params.get("v"), now = today();
   const start = isDay(asked) ? mondayOf(asked) : weekNow(state.periods, state.meals, now), weeks = plannedWeeks(state), planned = weeks.includes(start);
-  const days = weekDays(start), end = days[6]!, next = !planned && start > now ? start : nextStart(weeks, now);
-  const left = goodsFor(takes(state.meals, spanFor(state.meals, now, state.prefs.weeks), now), state.recipes, state.prefs).some((g) => !g.staple);
+  const days = weekDays(start), end = days[6]!, fresh = !planned && start > now, span = planSpan(state, now, fresh ? start : undefined);
+  const left = goodsFor(takes(state.meals, spanFor(state.meals, now, state.prefs.weeks, state.prefs.shopping), now), state.recipes, state.prefs).some((g) => !g.staple);
   const clear = (day: string) => void quick(() => setNote(day, null), patch.note(day, null));
   const [redoing, setRedoing] = useState(false);
   // Swiped away: gone at once, and can be put back from where it was until another one goes.
@@ -79,8 +79,7 @@ export function WeekPage({ state }: { state: State }) {
       <ol ref={list} className="mb-5 border-t-2 border-foreground">{days.map(row)}</ol>
       <div className="space-y-2.5">
         {left && <Link to="/handla" className={inkButton}>{t("week.shop")}</Link>}
-        <Link to={`/planera?v=${next}`} className={left ? outlineButton : inkButton}>{t("plan.start", { n: weekNumber(next) })}</Link>
-        {planned && end >= now && <Link to={`/planera/resten?v=${start}`} className={cn(textButton, "w-full justify-center")}>{t("fill.title")}</Link>}
+        <Link to={fresh ? `/planera?v=${start}` : "/planera"} className={left ? outlineButton : inkButton}>{span.shop ? t("propose.forShop", { day: dayMonth(span.shop) }) : t("plan.start", { n: weekNumber(span.from) })}</Link>
         {ahead.length > 0 && <button type="button" className={cn(textButton, "w-full justify-center")} onClick={() => setRedoing(true)}>{t("week.redo")}</button>}
       </div>
       <Dialog open={redoing} onClose={() => setRedoing(false)} title={t("week.redo")}>
