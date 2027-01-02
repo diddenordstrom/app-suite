@@ -25,7 +25,7 @@ CI runs the same command. Never commit `.env` files or `data/`; both are gitigno
 Copy an existing app folder into `apps/`, rename it in `package.json`, `vite.config.ts` (ports, manifest) and `compose.example.yml`, replace `tokens.css` and `Logo.tsx`, and strip its domain code. Then:
 
 1. Add it to the `COPY apps/...` lines in `Dockerfile` and to the CI matrix.
-2. In `deploy/`: a service in `compose.yml` with Traefik labels for its hostname, settings or secrets in `komodo/app-suite.toml` (secret values go in Komodo, never in git), and the app in `backup.sh` if it has data.
+2. In `deploy/`: a service in `compose.yml` with Traefik labels for its hostname, and the app in `backup.sh` if it has data. A new app needs no secrets of its own; [deploy/README.md](deploy/README.md#adding-an-app) has the block to copy and says when one is needed after all.
 3. List it in the portfolio: `apps/portfolio/src/shared/apps.ts` plus its copy in both languages.
 
 ### Sign-in

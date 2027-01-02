@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseIngredient } from "./amounts";
 import type { Meal, Recipe } from "./api";
 import { alike, foodOf, fromOpened, hurry, waste } from "./mix";
-import { asMeals, dishDays, ideasFor, planFor } from "./planning";
+import { asMeals, dishDays, FIRST_DAYS, ideasFor, planFor } from "./planning";
 import { FIRST_PREFS } from "./staples";
 import { addDays } from "./week";
 
@@ -28,7 +28,7 @@ describe("variety", () => {
   it("never has the same kind twice in a week when there is something else", () => {
     const all = [...Array.from({ length: 12 }, (_, i) => recipe(1 + i, ["400 g pasta"], ["pasta"])), recipe(20, ["500 g nötfärs"]), recipe(21, ["500 g laxfilé"]), recipe(22, ["500 g kycklingfilé"]), recipe(23, [], ["soppa"])];
     for (let i = 0; i < 30; i++) for (const prefs of [thrifty, plain]) {
-      const got = Object.values(planFor(all, [], before, dishDays(MONDAY, 5, []), MONDAY, [], prefs));
+      const got = Object.values(planFor(all, [], before, dishDays(MONDAY, [0, 1, 2, 3, 6]), MONDAY, [], prefs));
       expect(got.length).toBe(5);
       expect(got.filter((id) => id < 20).length).toBeLessThanOrEqual(1);
     }
@@ -48,7 +48,7 @@ describe("what keeps shortest", () => {
   it("is cooked first, every week, and Sunday stays", () => {
     const all = [recipe(1, ["500 g färsk lax"]), recipe(2, ["400 g ryggbiff"]), recipe(3, [], ["soppa"]), recipe(4, [], ["pizza"]), recipe(5, [], ["storkok"])];
     for (let i = 0; i < 30; i++) {
-      const got = planFor(all, [], before, dishDays(MONDAY, 5, []), MONDAY, [], plain);
+      const got = planFor(all, [], before, dishDays(MONDAY, [0, 1, 2, 3, 6]), MONDAY, [], plain);
       expect([got[MONDAY], got[TUESDAY], got["2027-01-10"]]).toEqual([1, 2, 5]);
     }
   });
@@ -78,7 +78,7 @@ describe("less waste", () => {
   });
   it("doesn't leave cream out altogether", () => {
     const from = [...Array.from({ length: 10 }, (_, i) => recipe(1 + i, ["4 dl vispgrädde"])), ...Array.from({ length: 10 }, (_, i) => recipe(20 + i))];
-    const many = Array.from({ length: 100 }, () => Object.values(planFor(from, [], before, dishDays(MONDAY, 4, []), MONDAY, [], thrifty)).filter((id) => id < 20).length).reduce((a, b) => a + b, 0) / 100;
+    const many = Array.from({ length: 100 }, () => Object.values(planFor(from, [], before, dishDays(MONDAY, FIRST_DAYS), MONDAY, [], thrifty)).filter((id) => id < 20).length).reduce((a, b) => a + b, 0) / 100;
     expect(many).toBeGreaterThan(1);
   });
 });

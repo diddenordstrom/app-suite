@@ -156,6 +156,7 @@ export function createApp(db: Db, config: Config, { now = () => new Date(), fetc
     const id = kitchen.plan(c.get("hid"), { recipeId: readId(b.recipeId, "recipeId"), date, servings: readServings(b.servings), sent: was ? was.sent === true : sent, freshSent: was ? was.freshSent === true : sent, thawed: was?.thawed === true, course: b.course == null ? null : readCourse(b.course), swapped: readSwapped(b.swapped) });
     return c.json({ id });
   });
+  authed.post("/meals/:id/trade", async (c) => { kitchen.trade(c.get("hid"), readId(c.req.param("id")), readId((await body(c)).with, "with")); return c.json({ ok: true }); });
   authed.patch("/meals/:id", async (c) => {
     const b = await body(c), hid = c.get("hid"), id = readId(c.req.param("id"));
     if (b.date === undefined && b.servings === undefined && b.course === undefined && b.swap === undefined) throw bad("date, servings, course or swap is required");

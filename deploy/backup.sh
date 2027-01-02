@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Nightly backup of every app's SQLite database (+ etapp photos), one folder per app:
 #   $BACKUP_DIR/<app>/<date>_<time>.db   (etapp also <date>_<time>-uploads.tar.gz)
+#   $BACKUP_DIR/<app>/<date>_<time>.session-secret   for an app that made its own
 # Uses sqlite3's online .backup, which is safe while the apps are running.
 # Needs: sqlite3 and bash (the service installs both).
 # DATA_DIR is where the apps keep their data (the stack's APP_SUITE_DATA_DIR in Komodo).
@@ -31,6 +32,10 @@ for pair in $APPS; do
   [ -f "$db" ] || { echo "skip $app (no database yet)"; continue; }
   mkdir -p "$BACKUP_DIR/$app"
   sqlite3 "$db" ".backup '$BACKUP_DIR/$app/$STAMP.db'"
+  # The session secret an app made itself. Without it a restored database has everybody signed out.
+  if [ -f "$DATA_DIR/$folder/session-secret" ]; then
+    (umask 077 && cp "$DATA_DIR/$folder/session-secret" "$BACKUP_DIR/$app/$STAMP.session-secret")
+  fi
   echo "backed up $app"
 done
 if [ -d "$DATA_DIR/etapp/uploads" ]; then
@@ -44,6 +49,6 @@ fi
 for pair in $APPS; do
   dir="$BACKUP_DIR/${pair##*:}"
   [ -d "$dir" ] || continue
-  find "$dir" -mindepth 1 -maxdepth 1 -type f \( -name '20??-??-??_????.db' -o -name '20??-??-??_????-uploads.tar.gz' \) -mtime +"$KEEP_DAYS" -delete
+  find "$dir" -mindepth 1 -maxdepth 1 -type f \( -name '20??-??-??_????.db' -o -name '20??-??-??_????.session-secret' -o -name '20??-??-??_????-uploads.tar.gz' \) -mtime +"$KEEP_DAYS" -delete
 done
 echo "done: $STAMP"

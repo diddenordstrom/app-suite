@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { and, eq, gt, gte, inArray, lt, ne } from "drizzle-orm";
 import type { AuthUser } from "@homelab/server-kit";
+import { traded } from "../shared/planning";
 import { canEdit, canRemove } from "../shared/recipes";
 import { sharedIn, steersIn, storedTags } from "../shared/tags";
 import { withDefaults } from "../shared/staples";
@@ -226,6 +227,14 @@ export function createKitchen(db: Db) {
     if (!db.update(meals).set({ ...(to.date && { course: null }), ...to }).where(and(eq(meals.id, id), eq(meals.householdId, hid))).run().changes) throw gone("meal");
     if (to.date) setNote(hid, to.date, null);
   }
+  /** Two meals change days with each other, both or none. */
+  function trade(hid: number, id: number, other: number): void {
+    db.transaction(() => {
+      const own = mealsOf(hid), a = own.find((m) => m.id === id), b = own.find((m) => m.id === other);
+      if (!a || !b) throw gone("meal");
+      for (const m of traded(a, b)) db.update(meals).set({ date: m.date, servings: m.servings, course: m.course }).where(eq(meals.id, m.id)).run();
+    });
+  }
   /** Something else is used for one ingredient of a meal, or not after all. One at a time, so that two phones don't undo each other. */
   function swap(hid: number, id: number, { on, ...s }: Swapped & { on: boolean }): void {
     db.transaction(() => {
@@ -282,6 +291,6 @@ export function createKitchen(db: Db) {
   /** The list was thrown away: these are to be bought again. */
   const unsend = (parts: Claim[]): void => { db.transaction(() => mark(parts, null)); };
 
-  return { householdOf, membersOf, inviteCode, rotateInvite, invitedBy, guest, addGuest, join, removeMember, list, recipe, add, update, remove, changeTag, setPicture, picture, remark, exclude, favour, mealsOf, plan, change, swap, setThawed, periodsOf, planWeeks, clearWeek, prefsOf, setPrefs, setOut, unplan, notesOf, setNote, claim, release, unsend };
+  return { householdOf, membersOf, inviteCode, rotateInvite, invitedBy, guest, addGuest, join, removeMember, list, recipe, add, update, remove, changeTag, setPicture, picture, remark, exclude, favour, mealsOf, plan, change, trade, swap, setThawed, periodsOf, planWeeks, clearWeek, prefsOf, setPrefs, setOut, unplan, notesOf, setNote, claim, release, unsend };
 }
 export type Kitchen = ReturnType<typeof createKitchen>;

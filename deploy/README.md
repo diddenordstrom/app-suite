@@ -64,10 +64,34 @@ Do these once, in this order. The current stack keeps running until step 8 takes
 
 ## Adding an app
 
-1. Add a service to [compose.yml](compose.yml) with `traefik.enable`, a router `rule: Host(\`<app>.${DOMAIN}\`)` and port 3000.
-2. If it needs settings or secrets, add `NAME=[[NAME]]` lines to `environment` in [komodo/app-suite.toml](komodo/app-suite.toml), and create the secret values in Komodo before merging.
-3. If it signs in with Pocket ID, create its OIDC client with callback `https://<app>.didrik.dev/api/auth/callback`.
-4. Merge. The sync updates the stack, CI builds the image and triggers the deploy.
+No secrets to copy ([why](../docs/decisions/app-without-secrets.md)), so all of it can be done from a phone.
+
+1. If people sign in, create its client in Pocket ID:
+   - Callback `https://<app>.didrik.dev/api/auth/callback`, the whole address and no wildcard.
+   - Turn on **Public client** and **PKCE**, and choose who may sign in.
+   - Copy the client ID. It is not a secret.
+2. Add a service to [compose.yml](compose.yml) and, if it has data, the app to `APPS` in [backup.sh](backup.sh):
+
+   ```yaml
+   <app>:
+     <<: *app
+     image: ghcr.io/diddenordstrom/<app>:latest
+     container_name: <app>
+     volumes: ["${DATA_DIR}/<app>:/data"]
+     labels:
+       traefik.enable: "true"
+       traefik.http.routers.<app>.rule: Host(`<app>.${DOMAIN}`)
+       traefik.http.services.<app>.loadbalancer.server.port: "3000"
+     environment:
+       AUTH_MODE: oidc
+       PUBLIC_URL: https://<app>.${DOMAIN}
+       OIDC_ISSUER: ${OIDC_ISSUER}
+       OIDC_CLIENT_ID: <the client ID from Pocket ID> # a public client: no secret, and the app makes its session secret itself
+   ```
+
+3. Merge. The sync updates the stack, CI builds the image and triggers the deploy.
+
+Only a key from somewhere else (Garmin, ICA), or one that encrypts other people's credentials, still needs Komodo: add `NAME=[[NAME]]` to `environment` in [komodo/app-suite.toml](komodo/app-suite.toml), and create the value in Komodo before merging.
 
 ## Moving cloudflared into the infrastructure stack
 
@@ -100,6 +124,6 @@ New stacks can instead be **UI Defined**: paste the compose file into Komodo, no
   3. Switch back to `:latest` once a fix has shipped.
 - **Restore a database:**
   1. Stop the service in Komodo.
-  2. Copy `/media/backup/<app>/<date>_<time>.db` to `<data>/<folder>/app.db` (Fartlek's folder is `runplan`, Kvitt's `shopsplit`), and delete any `app.db-wal`/`-shm`.
+  2. Copy `/media/backup/<app>/<date>_<time>.db` to `<data>/<folder>/app.db` (Fartlek's folder is `runplan`, Kvitt's `shopsplit`), and delete any `app.db-wal`/`-shm`. If there is a `.session-secret` with the same date, copy it to `session-secret` in the same folder.
   3. Start the service.
 - **Update cloudflared, Traefik and Komodo:** `cd /etc/komodo/setup && docker compose -p komodo --env-file compose.env pull && docker compose -p komodo --env-file compose.env up -d`. Upgrade FerretDB and its Postgres image together, following FerretDB's notes.
