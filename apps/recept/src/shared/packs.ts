@@ -95,7 +95,7 @@ const ABOUT: { is: RegExp; amount: number; unit: string; once?: boolean }[] = [
   { is: /^(?:avokado|(?:röd |gul |grön )?paprika)$/, amount: 0.5, unit: "" }, { is: /^(?:gurka|rödlök|gul lök|citron|lime)$/, amount: 0.25, unit: "" },
   { is: /^(?:krisp|isbergs|roman|huvud)sallad$/, amount: 0.25, unit: "kruka" }, { is: /^(?:rucola|babyspenat|bladspenat)$/, amount: 15, unit: "g" },
   { is: /^(?:persilja|koriander|basilika|dill|mynta|gräslök)$/, amount: 0.5, unit: "kruka", once: true },
-  { is: /^(?:riven )?(?:parmesan|lagrad ost)$/, amount: 15, unit: "g" }, { is: /^(?:crème fraiche|gräddfil|matyoghurt|turkisk yoghurt)$/, amount: 0.25, unit: "dl" },
+  { is: /^(?:riven )?(?:parmesan|lagrad ost)$/, amount: 15, unit: "g" }, { is: /^(?:(?:lätt )?crème fraiche|gräddfil|matyoghurt|turkisk yoghurt)$/, amount: 0.25, unit: "dl" },
 ];
 export function aboutFor(name: string, servings: number): { amount: number; unit: string } | null {
   const a = ABOUT.find((x) => x.is.test(name));

@@ -35,6 +35,14 @@ describe("what goes with a dish without an amount", () => {
   });
 });
 
+describe("lätt crème fraiche", () => {
+  it("keeps its name, is fresh, and has an amount and no lactose like the other", () => {
+    const r = recipe(1, "Gryta", ["lätt crème fraiche"]), s = recipe(2, "Soppa", ["2 dl lätt crème fraiche"]);
+    expect(list([r, s], [meal(1, 1, "2027-01-04"), meal(2, 2, "2027-01-05")])).toMatchObject([{ name: "lätt crème fraiche", amount: "3 dl", shelf: "fresh", about: true }]);
+    expect(list([s], [meal(1, 2, "2027-01-04")], true).map(listName)).toEqual(["laktosfri lätt crème fraiche"]);
+  });
+});
+
 describe("what a household doesn't eat", () => {
   const has = (diet: string, ...names: string[]) => names.map((n) => unfitFor(recipe(1, "Rätt", [n]), [diet]) !== null);
   it("is found by other names too, and not in what only sounds like it", () => {
