@@ -14,7 +14,7 @@ import { TagLine } from "../components/Tags";
 import { DayList } from "../components/DayList";
 import { StepTimer } from "../components/Timers";
 import { useWide } from "../components/useWide";
-import { dayName, lastText, level, unfitText, upper } from "../format";
+import { dayName, lastText, level, minutes, unfitText, upper } from "../format";
 import { t, tn } from "../i18n";
 import { load, save } from "../keep";
 import * as patch from "../patches";
@@ -139,7 +139,7 @@ function Shown({ recipe: r, state }: { recipe: Recipe; state: State }) {
       {r.picture !== null && <img src={pictureUrl(r.id, r.picture)} alt="" className={cn("mt-1 mb-5 bg-muted object-cover", wide ? "h-64 w-full" : "-mx-6 aspect-[4/3] w-[calc(100%+3rem)] max-w-none")} />}
       <Title className="mt-1">{r.title}</Title>
       <p className="mt-3 text-muted-foreground">
-        {[(r.minutes || r.difficulty) && `${upper([r.minutes && t("recipe.minutes", { n: r.minutes }), level(r)].filter(Boolean).join(", "))}.`, c ? tn("recipe.cooked", c.times, { day: lastText(c.last) }) : t("recipe.neverLong")].filter(Boolean).join(" ")}
+        {[(r.minutes || r.difficulty) && `${upper([r.minutes && minutes(r.minutes), level(r)].filter(Boolean).join(", "))}.`, c ? tn("recipe.cooked", c.times, { day: lastText(c.last) }) : t("recipe.neverLong")].filter(Boolean).join(" ")}
         {r.source && <> {r.sourceUrl ? <a href={r.sourceUrl} target="_blank" rel="noreferrer" className="underline underline-offset-4">{t("recipe.source", { source: r.source })}</a> : t("recipe.source", { source: r.source })}</>}
       </p>
       {r.unfit && <p className="mt-1 font-semibold">{upper(unfitText(r.unfit))}.</p>}

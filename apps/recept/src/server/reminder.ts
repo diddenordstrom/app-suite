@@ -25,8 +25,8 @@ export function createReminder(db: Db, kitchen: Kitchen, push: Push, timeZone: s
       const hid = kitchen.householdOf(userId), recipes = kitchen.list(hid), { frozen, shopping } = kitchen.prefsOf(hid), meals = kitchen.mealsOf(hid);
       const shop = toPlanFor(shopping, meals, kitchen.notesOf(hid), date);
       if (shop) await push.sendTo(userId, (lang) => lang === "en"
-        ? { title: "Time to plan the next menu", body: "You shop the day after tomorrow.", url: "/planera", tag: `plan-${shop}` }
-        : { title: "Dags att planera nästa matsedel", body: "I övermorgon brukar ni handla.", url: "/planera", tag: `plan-${shop}` });
+        ? { title: "Time to plan the next menu", body: "There is a suggestion to look at. You shop the day after tomorrow.", url: "/planera", tag: `plan-${shop}` }
+        : { title: "Dags att planera nästa matsedel", body: "Det finns ett förslag att titta på. I övermorgon brukar ni handla.", url: "/planera", tag: `plan-${shop}` });
       for (const m of meals.filter((x) => x.date === addDays(date, 1) && !x.thawed)) {
         const dish = recipes.find((x) => x.id === m.recipeId), things = toThaw(m, dish, frozen);
         if (!dish || !things.length) continue;

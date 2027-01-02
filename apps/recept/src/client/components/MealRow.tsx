@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { type Course, COURSES, MAX_SERVINGS, type Meal, type Recipe, type State } from "@/shared/api";
 import { courseOf } from "@/shared/planning";
 import { changeMeal, removeMeal, restoreMeal } from "../api";
-import { dayName, shortWeekday, unfitText } from "../format";
+import { dayName, minutes, shortWeekday, unfitText } from "../format";
 import { t } from "../i18n";
 import * as patch from "../patches";
 import { quick } from "../store";
@@ -39,7 +39,7 @@ export function MealRow({ meal, recipe, state, note, fixed, several, onSwipe }: 
       <Link draggable={false} to={`/recept/${recipe.id}?port=${meal.servings}&maltid=${meal.id}`} className="min-w-0 flex-1 py-1.5 focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring">
         {course && <span className="block text-[0.95rem] text-muted-foreground">{t(`course.${course}`)}</span>}
         <span className={dishName}>{recipe.title}</span>
-        <span className="mt-0.5 block text-[0.95rem] text-muted-foreground">{[recipe.minutes && t("recipe.minutes", { n: recipe.minutes }), t("recipe.servings", { n: meal.servings }), note, recipe.unfit && unfitText(recipe.unfit)].filter(Boolean).join(", ")}</span>
+        <span className="mt-0.5 block text-[0.95rem] text-muted-foreground">{[recipe.minutes && minutes(recipe.minutes), t("recipe.servings", { n: meal.servings }), note, recipe.unfit && unfitText(recipe.unfit)].filter(Boolean).join(", ")}</span>
       </Link>
       <button type="button" className={cn(textButton, "focus-visible:-outline-offset-2")} aria-label={t("meal.changeFor", { title: recipe.title })} onClick={() => setOpen(true)}>{t("meal.change")}</button>
     </div>

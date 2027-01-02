@@ -4,13 +4,13 @@ import type { Meal, Recipe, State } from "@/shared/api";
 import { courseOf, easyDishes, isEvening, lunchDays, putOff, served } from "@/shared/planning";
 import { cooked } from "@/shared/recipes";
 import { toThaw } from "@/shared/keeping";
-import { nextStart, plannedWeeks } from "@/shared/trips";
-import { addDays, daysBetween, today, weekNumber } from "@/shared/week";
+import { PLAN_AHEAD, planSpan } from "@/shared/trips";
+import { addDays, daysBetween, today } from "@/shared/week";
 import { addMeal, changeMeal, pictureUrl, setNote, setThawed } from "../api";
 import { NextIcon } from "../components/icons";
 import { Back, dishName, Heading, inkButton, outlineButton, Page, panel, textButton, Title } from "../components/Page";
 import { Sections } from "../components/Sections";
-import { dayName, inWords, recipeMeta, upper, weekdayName } from "../format";
+import { dayName, inWords, minutes, recipeMeta, upper, weekdayName } from "../format";
 import { t } from "../i18n";
 import * as patch from "../patches";
 import { quick } from "../store";
@@ -19,13 +19,16 @@ import { cn } from "../ui";
 /** When dinner is, for a dish that has to be started long before. */
 const DINNER = 18 * 60;
 const LONG = 90;
+const clock = (min: number) => `${Math.floor(min / 60)}.${String(min % 60).padStart(2, "0")}`;
+/** "Börja 12.30 för att äta 18.00", for what takes long. */
+const startOf = (r: Recipe): string | null => (r.minutes && r.minutes >= LONG && r.minutes < DINNER ? t("tonight.begin", { from: clock(DINNER - r.minutes), to: clock(DINNER) }) : null);
 
 /** What is for dinner, what to take out for tomorrow, and nothing to decide. */
 export function TonightPage({ state }: { state: State }) {
   const now = today(), tomorrow = addDays(now, 1);
   const on = (day: string) => served(day, state.meals, state.recipes);
   const tonight = on(now).filter(isEvening), note = tonight.length ? undefined : state.notes.find((n) => n.date === now), next = on(tomorrow);
-  const { weeks } = state.prefs, start = nextStart(plannedWeeks(state), now), ahead = state.meals.filter((m) => m.date > now).map((m) => m.date).sort().at(-1);
+  const { weeks } = state.prefs, span = planSpan(state, now), ahead = state.meals.filter((m) => m.date > now).map((m) => m.date).sort().at(-1);
   if (!state.recipes.length) return (
     <Page>
       <Sections />
@@ -44,17 +47,18 @@ export function TonightPage({ state }: { state: State }) {
           <Heading>{t("tonight.tomorrow")}</Heading>
           {next.map(({ meal, recipe }) => (
             <Link key={meal.id} to={`/recept/${recipe.id}?port=${meal.servings}&maltid=${meal.id}`} className="flex min-h-14 items-center gap-3 py-1.5 focus-visible:outline-2 focus-visible:outline-ring">
-              <span className={cn(dishName, "flex-1")}>{recipe.title}</span>
-              {recipe.minutes && <span className="text-[0.95rem] text-muted-foreground">{t("recipe.minutes", { n: recipe.minutes })}</span>}
+              <span className="min-w-0 flex-1"><span className={dishName}>{recipe.title}</span>{startOf(recipe) && <span className="mt-0.5 block text-[0.95rem] text-muted-foreground">{startOf(recipe)}</span>}</span>
+              {recipe.minutes && <span className="text-[0.95rem] text-muted-foreground">{minutes(recipe.minutes)}</span>}
               <NextIcon className="size-4 text-muted-foreground" />
             </Link>
           ))}
         </section>
       )}
-      {(!ahead || daysBetween(now, ahead) < (weeks > 1 ? 7 : 3)) && (
-        <section className="mt-6">
-          <Heading>{t("tonight.nextWeeks")}</Heading>
-          <Link to="/planera" className={cn(outlineButton, "mt-3")}>{t("plan.start", { n: weekNumber(start) })}</Link>
+      {(span.shop ? daysBetween(now, span.shop) <= PLAN_AHEAD : !ahead || daysBetween(now, ahead) < (weeks > 1 ? 7 : 3)) && (
+        <section className={cn(panel, "mt-6 py-4.5")}>
+          <p className="text-[0.95rem] text-muted-foreground">{span.shop ? t("propose.shopOn", { day: span.shop === now ? t("recipe.today") : weekdayName(span.shop) }) : t("tonight.nextWeeks")}</p>
+          <h2 className="mt-1 mb-3.5 font-display text-[1.55rem] leading-tight font-medium text-balance">{t(span.days > 7 ? "propose.readyMany" : "propose.ready")}</h2>
+          <Link to="/planera" className={inkButton}>{t("propose.look")}</Link>
         </section>
       )}
     </Page>
@@ -62,15 +66,14 @@ export function TonightPage({ state }: { state: State }) {
 }
 
 function Dinner({ meal, recipe: r, state, first, several }: { meal: Meal; recipe: Recipe; state: State; first: boolean; /** One of a few: smaller, so that all of them can be seen. */ several: boolean }) {
-  const lunches = lunchDays(meal, state.meals, state.prefs), begin = r.minutes && r.minutes >= LONG ? DINNER - r.minutes : null;
-  const time = (min: number) => `${Math.floor(min / 60)}.${String(min % 60).padStart(2, "0")}`;
+  const lunches = lunchDays(meal, state.meals, state.prefs), begin = startOf(r);
   return (
     <article className={cn(several && !first && "mt-6 border-t border-border")}>
       {r.picture !== null && !several && <img src={pictureUrl(r.id, r.picture)} alt="" className="-mx-6 aspect-[4/3] w-[calc(100%+3rem)] max-w-none bg-muted object-cover" />}
       <div className="mt-5 space-y-2">
         {several && <p className="text-muted-foreground">{t(`course.${courseOf(meal, r)}`)}</p>}
         <Title className={cn(several && "text-[1.9rem] leading-[1.1]")}>{r.title}</Title>
-        <p className="text-muted-foreground text-pretty">{[upper(weekdayName(meal.date)), r.minutes && t("recipe.minutes", { n: r.minutes }), t("recipe.servings", { n: meal.servings })].filter(Boolean).join(", ")}.{lunches.length > 0 && ` ${t("tonight.lunches", { days: inWords(lunches.map(weekdayName)) })}`}{begin !== null && begin > 0 && ` ${t("tonight.begin", { from: time(begin), to: time(DINNER) })}`}</p>
+        <p className="text-muted-foreground text-pretty">{[upper(weekdayName(meal.date)), r.minutes && minutes(r.minutes), t("recipe.servings", { n: meal.servings })].filter(Boolean).join(", ")}.{lunches.length > 0 && ` ${t("tonight.lunches", { days: inWords(lunches.map(weekdayName)) })}`}{begin && ` ${begin}`}</p>
       </div>
       <div className="mt-5 grid grid-cols-[3fr_2fr] gap-2.5">
         <Link to={`/recept/${r.id}?port=${meal.servings}&maltid=${meal.id}&laga=1`} className={cn(inkButton, !first && "col-span-2")}>{t("recipe.cook")}</Link>

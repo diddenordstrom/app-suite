@@ -18,7 +18,7 @@ export function PickPage({ state }: { state: State }) {
   const [params] = useSearchParams();
   if (!isDay(day)) return <Navigate to="/veckan" replace />;
   // Back to where the day was asked for: the plan being made, or the week.
-  const week = params.get("resten") ? `/planera/resten?v=${params.get("resten")}&antal=${params.get("antal") ?? 1}` : `/veckan?v=${day}`;
+  const week = params.has("forslag") ? `/planera${params.get("forslag") ? `?v=${params.get("forslag")}` : ""}` : `/veckan?v=${day}`;
   const there = served(day, state.meals, state.recipes);
   const put = (kind: (typeof NOTES)[number]) => { void quick(() => setNote(day, kind), patch.note(day, kind)); navigate(week, { replace: true }); };
   return (

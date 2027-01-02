@@ -113,7 +113,7 @@ function hurryFirst(dishes: Record<string, number>, recipes: Recipe[], frozen: P
  */
 function favouriteFor(recipes: Recipe[], meals: Meal[], today: string, days: string[], monday: string, late: boolean, theme: string | undefined, themed: number, prefs: Plans, random: () => number): { day: string; id: number } | undefined {
   const byId = new Map(recipes.map((r) => [r.id, r])), had = cooked(meals, today), from = addDays(today, -REST_DAYS);
-  if (meals.some((m) => mondayOf(m.date) === monday && byId.get(m.recipeId)?.favourite)) return undefined;
+  if (meals.some((m) => m.date >= monday && daysBetween(monday, m.date) < 7 && byId.get(m.recipeId)?.favourite)) return undefined;
   const last = (r: Recipe) => had.get(r.id)?.last ?? "";
   const fits = (r: Recipe) => r.favourite && last(r) < from && !(late && r.tags.includes(FRESH)) && (!theme || days.length > themed || shownTags(r).includes(theme));
   // Its place among all the dishes of a day, so that one made to last gets the Sunday.
@@ -195,4 +195,11 @@ export function putOff(state: { meals: Meal[]; notes: DayNote[]; recipes: Recipe
   // Not further than what is thawed can wait, and no better than the empty day when that is as near.
   if (!hurries || next >= free || daysBetween(today, free) <= 1 || daysBetween(today, next) > 2) return tonight.map(to(free));
   return [...evening(next).map(to(free)), ...tonight.map(to(next))];
+}
+
+/** Chance that is the same for everyone with the same words, so that all phones of a household get the same suggestion. */
+export function chanceOf(words: string): () => number {
+  let h = 2166136261;
+  for (const c of words) h = Math.imul(h ^ c.codePointAt(0)!, 16777619);
+  return () => { h = (h + 0x6d2b79f5) | 0; let x = Math.imul(h ^ (h >>> 15), 1 | h); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
 }

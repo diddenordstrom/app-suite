@@ -4,11 +4,11 @@ import type { Meal, Recipe, Shopping } from "./api";
 import { unfitFor } from "./diet";
 import { kindOf } from "./keeping";
 import { buyName } from "./packs";
-import { ideasFor, putOff } from "./planning";
+import { chanceOf, ideasFor, planFor, putOff } from "./planning";
 import { suggest } from "./recipes";
 import { goodsFor, listName } from "./shopping";
 import { FIRST_PREFS } from "./staples";
-import { nextShop, toPlanFor } from "./trips";
+import { nextShop, planSpan, spanFor, takes, toPlanFor } from "./trips";
 
 const recipe = (id: number, title: string, lines: string[] = [], over: Partial<Recipe> = {}): Recipe => ({
   id, mine: true, title, minutes: 30, difficulty: null, servings: 4, tags: [], ingredients: lines.map((l) => parseIngredient(l)!), steps: [], source: "", sourceUrl: null, picture: null, excluded: false, unfit: null, favourite: false, remarks: [], createdAt: id, ...over,
@@ -98,9 +98,46 @@ describe("the days they shop", () => {
   });
   it("are to be planned for two days before, unless that is done", () => {
     expect(["2027-01-06", "2027-01-07", "2027-01-08", "2027-01-09"].map((d) => toPlanFor(every2, [], [], d))).toEqual([null, "2027-01-09", null, null]);
-    const planned = ["2027-01-10", "2027-01-11", "2027-01-12", "2027-01-14"].map((d, i) => meal(i, 1, d));
+    const planned = ["2027-01-10", "2027-01-11", "2027-01-17", "2027-01-18"].map((d, i) => meal(i, 1, d));
     expect(toPlanFor(every2, planned, [], "2027-01-07")).toBeNull();
     expect(toPlanFor(every2, planned.slice(0, 2), [], "2027-01-07")).toBe("2027-01-09");
     expect(toPlanFor(null, [], [], "2027-01-07")).toBeNull();
+  });
+});
+
+describe("the days a menu is suggested for", () => {
+  const span = (shopping: Shopping | null, today: string, dates: string[] = [], week?: string) => planSpan({ periods: [], notes: [], meals: dates.map((d, i) => meal(i, 1, d)), prefs: { shopping, weeks: 2 } }, today, week);
+  const every1: Shopping = { from: "2027-01-09", every: 1 };
+  it("go from the day after a shop to the next one, and on when those are planned", () => {
+    expect(span(every1, "2027-01-07")).toEqual({ from: "2027-01-10", days: 7, shop: "2027-01-09" });
+    expect(span(every1, "2027-01-09")).toMatchObject({ from: "2027-01-10" });
+    expect(span(every1, "2027-01-07", ["2027-01-10", "2027-01-16"])).toMatchObject({ from: "2027-01-17", shop: "2027-01-16" });
+    // A full first week doesn't hide an empty second.
+    expect(span({ from: "2027-01-09", every: 2 }, "2027-01-07", ["2027-01-10", "2027-01-11", "2027-01-12", "2027-01-13", "2027-01-14"])).toMatchObject({ from: "2027-01-10" });
+    expect(span({ from: "2027-01-09", every: 2 }, "2027-01-07")).toEqual({ from: "2027-01-10", days: 14, shop: "2027-01-09" });
+  });
+  it("are whole weeks without a day for it, and the one week that was asked for", () => {
+    expect(span(null, "2027-01-07")).toEqual({ from: "2027-01-11", days: 14, shop: null });
+    expect(span(every1, "2027-01-07", [], "2027-01-18")).toEqual({ from: "2027-01-18", days: 7, shop: null });
+  });
+  it("are all shopped for at that shop, the fresh things too", () => {
+    const week = ["2027-01-10", "2027-01-16"].map((d, i) => meal(i, 1, d)), bought = (m: Meal[], s: Shopping, today: string) => takes(m, spanFor(m, today, 1, s), today).filter((x) => x.fresh).map((x) => x.meal.date);
+    expect(spanFor(week, "2027-01-07", 1, every1)).toEqual({ from: "2027-01-09", to: "2027-01-16", freshTo: "2027-01-16" });
+    expect(bought(week, every1, "2027-01-05")).toEqual(["2027-01-10", "2027-01-16"]);
+    // What is still to be bought for tomorrow comes along.
+    expect(bought([meal(9, 1, "2027-01-08"), ...week], every1, "2027-01-07")).toEqual(["2027-01-08", "2027-01-10", "2027-01-16"]);
+    // Of two weeks the second's wait.
+    expect(bought([...week, meal(9, 1, "2027-01-20")], { from: "2027-01-09", every: 2 }, "2027-01-09")).toEqual(["2027-01-10", "2027-01-16"]);
+  });
+  it("get the same dishes on every phone", () => {
+    const all = Array.from({ length: 30 }, (_, i) => recipe(i + 1, `Rätt ${i}`)), days = ["2027-01-10", "2027-01-11", "2027-01-12"];
+    const plan = (words: string) => planFor(all, [], "2027-01-07", days, "2027-01-10", [undefined], FIRST_PREFS, chanceOf(words));
+    expect(plan("1|a")).toEqual(plan("1|a"));
+    expect(plan("1|a")).not.toEqual(plan("2|a"));
+  });
+  it("have one favourite a week also when they start on a Sunday", () => {
+    const all = Array.from({ length: 12 }, (_, i) => recipe(i + 1, `Rätt ${i}`, [], { favourite: i < 4 })), days = ["2027-01-11", "2027-01-12"];
+    const plan = planFor(all, [meal(1, 1, "2027-01-10")], "2027-01-07", days, "2027-01-10", [undefined], FIRST_PREFS, () => 0.5);
+    expect(Object.keys(plan)).toHaveLength(2);
   });
 });
